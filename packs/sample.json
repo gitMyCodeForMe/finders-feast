@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "kind": "finders-feast-recipes",
+  "updated": "2026-12-16",
+  "site": "https://findersfeast.klei.com/",
+  "notes": [
+    "这是仓库自带的【示例包】，只含前 4 题（免费额度）。",
+    "完整配方包在授权服务端，需付费后由 /pack 接口下发。"
+  ],
+  "order": [
+    "beachcrates-hint",
+    "pickableberries-hint",
+    "tallbirdeggs-hint",
+    "rabbitholes-hint"
+  ],
+  "recipes": {
+    "beachcrates-hint": {
+      "name": "沙滩木箱",
+      "mode": "click",
+      "arts": [
+        "594DB595"
+      ],
+      "clicks": 2,
+      "count": 11,
+      "notes": "未碎的木箱；每个敲 2 下才碎（D71124E4 是碎掉后的样子）"
+    },
+    "pickableberries-hint": {
+      "name": "浆果",
+      "mode": "click",
+      "arts": [
+        "DC2CEB0F"
+      ],
+      "clicks": 1,
+      "count": 16,
+      "notes": "A3EB41CC 是摘空后的样子"
+    },
+    "tallbirdeggs-hint": {
+      "name": "高鸟蛋",
+      "mode": "pickThenPlace",
+      "arts": [
+        "B95A3769"
+      ],
+      "slotArt": "8583FA9A",
+      "count": 7,
+      "notes": "点蛋拿起 -> 点空巢放入；放入后巢变 D3FE5E17"
+    },
+    "rabbitholes-hint": {
+      "name": "兔子回洞",
+      "mode": "click",
+      "arts": [
+        "EB3DE215"
+      ],
+      "clicks": 1,
+      "count": 9,
+      "notes": "空穴是 0AC3B47B"
+    }
+  }
+}

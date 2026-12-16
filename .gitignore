@@ -1,0 +1,25 @@
+# 忽略：付费配方包与本地状态
+packs/recipes.core.json
+*.local.json
+
+# 忽略：密钥与配置（只应存在于服务器）
+config.json
+.env
+*.pem
+*.p12
+*.key
+certs/
+
+# 忽略：构建产物与运行产物
+dist/
+*.exe
+*.app
+logs/
+.cache/
+__pycache__/
+
+# 忽略：编辑器 / 系统
+.DS_Store
+.idea/
+.vscode/
+*.swp

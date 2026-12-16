@@ -1,0 +1,154 @@
+/* ============================================================================
+ * hud.js —— 浮在活动页上的极简面板（由 Go 宿主注入）
+ * 职责：把"现在做到第几题、哪些绿了"讲清楚，并接三个按钮。
+ * 不碰网络、不碰配方：配方和执行都由宿主/引擎负责。
+ * ========================================================================== */
+(() => {
+  if (window.__ffHudReady) return;
+  window.__ffHudReady = true;
+
+  const CSS = `
+  #ffhud{position:fixed;right:16px;top:16px;width:340px;z-index:2147483647;
+    background:#14181f;border:1px solid #2a323d;border-radius:14px;color:#e8eef5;
+    font:13px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    box-shadow:0 12px 40px rgba(0,0,0,.55);overflow:hidden;-webkit-user-select:none;user-select:none}
+  #ffhud *{box-sizing:border-box}
+  #ffhud .hd{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #2a323d}
+  #ffhud .brand{font-size:14px;font-weight:700}
+  #ffhud .who{font-size:11px;color:#8b98a6}
+  #ffhud .body{padding:12px 14px;max-height:392px;overflow:auto}
+  #ffhud .body::-webkit-scrollbar{width:6px}
+  #ffhud .body::-webkit-scrollbar-thumb{background:#2f3946;border-radius:3px}
+  #ffhud .body::-webkit-scrollbar-track{background:transparent}
+  #ffhud .grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  #ffhud .chip{display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:9px;
+    background:#1b212a;border:1px solid #2a323d;font-size:12px;transition:.25s}
+  #ffhud .dot{width:7px;height:7px;border-radius:50%;background:#e5534b;flex:none;transition:.25s}
+  #ffhud .chip.done{border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.10)}
+  #ffhud .chip.done .dot{background:#3fb950;box-shadow:0 0 7px rgba(63,185,80,.75)}
+  #ffhud .chip.doing{border-color:rgba(76,141,255,.55);background:rgba(76,141,255,.10)}
+  #ffhud .chip.doing .dot{background:#4c8dff;animation:ffp 1.1s infinite}
+  #ffhud .chip.locked{opacity:.4}
+  #ffhud .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @keyframes ffp{0%,100%{opacity:1}50%{opacity:.25}}
+  #ffhud .ft{padding:12px 14px;border-top:1px solid #2a323d;display:flex;flex-direction:column;gap:8px}
+  #ffhud .go{width:100%;padding:11px;border-radius:10px;border:0;font-size:14px;font-weight:600;background:#4c8dff;color:#fff;cursor:pointer}
+  #ffhud .go:disabled{background:#2a323d;color:#6c7784;cursor:not-allowed}
+  #ffhud .st{font-size:11px;color:#8b98a6;text-align:center;min-height:16px}
+  #ffhud .quota{font-size:11px;color:#8b98a6;text-align:center}
+  #ffhud .quota b{color:#f0b429}
+  #ffhud .mask{position:absolute;inset:0;background:rgba(8,10,14,.86);display:none;align-items:center;justify-content:center;padding:16px}
+  #ffhud .mask.on{display:flex}
+  #ffhud .pay{text-align:center}
+  #ffhud .pay h3{margin:0 0 4px;font-size:14px}
+  #ffhud .pay p{margin:0 0 12px;font-size:11px;color:#8b98a6}
+  #ffhud .qr{width:150px;height:150px;margin:0 auto 10px;background:#fff;border-radius:8px;display:grid;place-items:center;color:#111;font-size:10px;overflow:hidden}
+  #ffhud .qr img{width:100%;height:100%;object-fit:contain}
+  #ffhud .pay button{width:100%;padding:9px;border-radius:8px;border:1px solid #2a323d;background:#212832;color:#e8eef5;cursor:pointer;font-size:12px}
+  #ffhud .err{color:#f85149;font-size:11px;text-align:center;padding:0 4px 8px}
+  #ffhud .oss{padding:7px 14px 9px;font-size:11px;color:#6c7784;text-align:center;border-top:1px solid #2a323d}
+  #ffhud .oss a{color:#7d8b9a;text-decoration:none}
+  #ffhud .oss a:hover{color:#4c8dff;text-decoration:underline}
+  `;
+
+  /* 开源地址：改这一处即可 */
+  const REPO = "https://github.com/your-account/finders-feast";
+
+  const HTML = `
+  <div class="hd">
+    <div class="brand">🦌 寻宝盛宴</div>
+    <div class="who" id="ff-who">未登录</div>
+  </div>
+  <div class="body"><div class="grid" id="ff-chips"></div></div>
+  <div class="ft">
+    <div class="quota" id="ff-quota">免费额度：<b>4</b> 题</div>
+    <button class="go" id="ff-go" disabled>开始自动</button>
+    <div class="st" id="ff-st">登录后自动加载进度</div>
+  </div>
+  <div class="oss">代码已开源 · <a id="ff-repo" target="_blank" rel="noreferrer">GitHub</a></div>
+  <div class="mask" id="ff-mask">
+    <div class="pay">
+      <h3 id="ff-pay-title">解锁全部题目</h3>
+      <p id="ff-pay-sub">免费额度已用完，扫码支付后继续</p>
+      <div class="qr" id="ff-qr">二维码</div>
+      <div class="err" id="ff-pay-err"></div>
+      <button id="ff-paid">我已完成支付</button>
+    </div>
+  </div>`;
+
+  const S = { loggedIn: false, user: "", quotaLeft: 4, items: [], running: false, status: "" };
+
+  function mount() {
+    const style = document.createElement("style");
+    style.textContent = CSS;
+    document.head.appendChild(style);
+    const el = document.createElement("div");
+    el.id = "ffhud";
+    el.innerHTML = HTML;
+    document.body.appendChild(el);
+
+    el.querySelector("#ff-go").onclick = () => bridge("startAuto");
+    el.querySelector("#ff-paid").onclick = () => bridge("paid");
+    const a = el.querySelector("#ff-repo");
+    if (a) { a.href = REPO; a.textContent = REPO.replace(/^https?:\/\//, ""); }
+    render();
+  }
+
+  function bridge(fn, arg) {
+    if (window.hudHost && typeof window.hudHost[fn] === "function") return window.hudHost[fn](arg);
+    console.log("[ffhud] 无宿主，忽略", fn, arg || "");
+  }
+
+  const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
+
+  function render() {
+    const root = document.getElementById("ffhud");
+    if (!root) return;
+    root.querySelector("#ff-who").textContent = S.loggedIn ? S.user : "未登录";
+    root.querySelector("#ff-quota").innerHTML = S.loggedIn
+      ? (S.quotaLeft > 0 ? "免费额度：<b>" + S.quotaLeft + "</b> 题" : "免费额度已用完")
+      : "免费额度：<b>4</b> 题";
+    root.querySelector("#ff-chips").innerHTML = S.items.map((it) => {
+      const cls = it.state === "done" ? "done" : it.state === "doing" ? "doing" : it.state === "locked" ? "locked" : "";
+      return '<div class="chip ' + cls + '"><i class="dot"></i><span class="nm">' + esc(it.name) + "</span></div>";
+    }).join("");
+    const go = root.querySelector("#ff-go");
+    go.disabled = !S.loggedIn || S.running || S.items.length === 0;
+    go.textContent = S.running ? "执行中…" : "开始自动";
+    root.querySelector("#ff-st").textContent = S.status || (S.loggedIn ? "" : "登录后自动加载进度");
+  }
+
+  window.hud = {
+    setLogin(user) { S.loggedIn = true; S.user = user || "已登录"; render(); },
+    setQuota(n) { S.quotaLeft = n; render(); },
+    setItems(items) { S.items = items || []; render(); },
+    setCurrent(name) {
+      S.items.forEach((x) => { if (x.state === "doing") x.state = ""; });
+      const it = S.items.find((x) => x.name === name);
+      if (it) it.state = "doing";
+      render();
+    },
+    markDone(name) {
+      const it = S.items.find((x) => x.name === name);
+      if (it) it.state = "done";
+      render();
+    },
+    setStatus(t) { S.status = t || ""; render(); },
+    setRunning(b) { S.running = !!b; render(); },
+    askPay(qrDataUrl, title, sub, err) {
+      const m = document.getElementById("ff-mask");
+      if (!m) return;
+      if (title) document.getElementById("ff-pay-title").textContent = title;
+      if (sub) document.getElementById("ff-pay-sub").textContent = sub;
+      document.getElementById("ff-pay-err").textContent = err || "";
+      const qr = document.getElementById("ff-qr");
+      if (qrDataUrl) qr.innerHTML = '<img src="' + qrDataUrl + '" alt="pay">';
+      m.classList.add("on");
+    },
+    payErr(msg) { document.getElementById("ff-pay-err").textContent = msg || ""; },
+    closePay() { document.getElementById("ff-mask")?.classList.remove("on"); },
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
+  else mount();
+})();

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>HUD 预览</title>
+<style>
+  html,body{margin:0;height:100%}
+  body{background:
+    radial-gradient(1200px 500px at 20% 10%, #2a3a4d, transparent),
+    linear-gradient(160deg,#1b2a38,#101720 60%);
+    font:14px/-apple-system,"PingFang SC",sans-serif}
+  /* 假装是游戏画面 */
+  .fake{position:absolute;inset:0;opacity:.25;
+    background-image:
+      repeating-linear-gradient(0deg,transparent 0 40px,rgba(255,255,255,.05) 40px 41px),
+      repeating-linear-gradient(90deg,transparent 0 40px,rgba(255,255,255,.05) 40px 41px)}
+  .tip{position:absolute;left:24px;bottom:22px;color:#5d6b7a;font-size:12px}
+</style></head>
+<body>
+<div class="fake"></div>
+<div class="tip">← 这里会是游戏画面，HUD 浮在右上角</div>
+
+<script src="hud.js"></script>
+<script>
+  hud.setLogin("zhx");
+  hud.setQuota(4);
+  hud.setItems([
+    {name:"沙滩木箱",state:"done"},{name:"浆果",state:"done"},
+    {name:"高鸟蛋",state:"done"},{name:"兔子回洞",state:"done"},
+    {name:"姜饼屋",state:"done"},{name:"金矿脉",state:"doing"},
+    {name:"木头蜘蛛",state:""},{name:"雪球桶",state:""},
+    {name:"猪人房",state:""},{name:"大蜂巢",state:"locked"},
+    {name:"鱼人站直",state:"locked"},{name:"睡着的猎犬",state:"locked"},
+    {name:"篝火",state:"locked"},{name:"采蘑菇",state:"locked"},
+    {name:"叫醒熊獾",state:"locked"}
+  ]);
+  hud.setStatus("正在处理「金矿脉」…");
+</script>
+</body></html>
