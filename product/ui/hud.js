@@ -57,7 +57,7 @@
 
   const HTML = `
   <div class="hd">
-    <div class="brand">🦌 寻宝盛宴领取器</div>
+    <div class="brand">🦌 寻宝盛宴活动助手</div>
     <div class="who" id="ff-who">未登录</div>
   </div>
   <div class="oss">✅ 软件已开源 · <a id="ff-repo" target="_blank" rel="noreferrer">GitHub</a> · 请放心使用</div>

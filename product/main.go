@@ -449,7 +449,7 @@ func main() {
 	defer w.Destroy()
 	h.w = w
 
-	w.SetTitle("饥荒寻宝盛宴领取器")
+	w.SetTitle("饥荒寻宝盛宴活动助手")
 	w.SetSize(1280, 820, webview.HintNone)
 
 	// webview_go 的 Bind 只接受「函数」，传结构体会静默失败 —— 所以逐个绑。
@@ -500,7 +500,7 @@ window.hudHost = {
     if (document.getElementById("ff-badge")) return;
     var d = document.createElement("div");
     d.id = "ff-badge";
-    d.textContent = "🦌 寻宝盛宴领取器 · 等待 Steam 登录…";
+    d.textContent = "🦌 寻宝盛宴活动助手 · 等待 Steam 登录…";
     d.style.cssText = "position:fixed;top:12px;right:12px;z-index:2147483647;background:#14181f;color:#e8eef5;" +
       "border:1px solid rgba(63,185,80,.45);border-radius:10px;padding:8px 12px;" +
       "font:13px/1.4 -apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;" +
@@ -518,7 +518,7 @@ window.hudHost = {
 	dbg("Run() returned")
 }
 
-const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>饥荒寻宝盛宴领取器</title>
+const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>饥荒寻宝盛宴活动助手</title>
 <style>
   :root{--bg:#0f1319;--card:#1b212a;--line:#2a323d;--fg:#e8eef5;--dim:#8b98a6;--blue:#4c8dff}
   *{box-sizing:border-box}
@@ -546,7 +546,7 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
 <div class="topbar">✅ 软件已开源 · 源码公开可查 · <a href="https://github.com/gitMyCodeForMe/finders-feast" target="_blank" rel="noreferrer">github.com/gitMyCodeForMe/finders-feast</a> · 请放心使用</div>
 <div class="wrap">
   <div class="logo">🦌</div>
-  <h1>饥荒寻宝盛宴领取器</h1>
+  <h1>饥荒寻宝盛宴活动助手</h1>
   <p>登录后自动完成每日谜题。前 4 题免费，之后扫码解锁全部。</p>
   <div class="safe">🔒 <b>放心登录</b>：点下面按钮后会打开 <b>Klei 官方登录页</b>（accounts.klei.com），走 <b>Steam 官方授权</b>。<br>本软件看不到、也不会保存你的账号和密码。</div>
   <button class="btn" autofocus onclick="window.hudHost && window.hudHost.login()">使用 Steam 登录（打开官方页面）</button>

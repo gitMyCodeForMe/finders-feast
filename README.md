@@ -1,4 +1,4 @@
-# 饥荒寻宝盛宴领取器（Finder's Feast 自动领取）
+# 饥荒寻宝盛宴活动助手（Finder's Feast 自动领取）
 
 > 代码已开源：[github.com/gitMyCodeForMe/finders-feast](https://github.com/gitMyCodeForMe/finders-feast)
 >
