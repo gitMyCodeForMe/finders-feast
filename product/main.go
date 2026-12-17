@@ -166,14 +166,16 @@ func (h *Host) pushChips() {
 		State string `json:"state"`
 	}
 	var chips []chip
-	seenCurrent := false
+	seenCurrent := hint == ""
 	for _, k := range p.Order {
 		name := k
 		if r, ok := p.Recipes[k]; ok && r.Name != "" {
 			name = r.Name
 		}
 		state := ""
-		if k == hint {
+		if hint == "" {
+			/* 还没读到 HintKey：谁也不算完成，别乱标绿 */
+		} else if k == hint {
 			state, seenCurrent = "doing", true
 		} else if !seenCurrent {
 			state = "done"
@@ -197,6 +199,7 @@ func (h *Host) eval(js string) {
 /* 以下方法由页面调用（webview.Bind） */
 
 func (h *Host) OnReady(url string) {
+	dbg("OnReady url=%s", url)
 	h.mu.Lock()
 	h.url = url
 	h.mu.Unlock()
@@ -208,12 +211,22 @@ func (h *Host) OnHint(key string) {
 	changed := key != h.hint
 	h.hint = key
 	h.mu.Unlock()
+	dbg("OnHint %s changed=%v", key, changed)
 	if changed {
 		h.pushChips()
 	}
 }
 
+// Login 由落地页按钮触发：跳去活动页（会重定向到 Klei/Steam 登录）
+func (h *Host) Login() {
+	dbg("Login clicked -> navigate %s", eventURL)
+	if h.w != nil {
+		h.w.Navigate(eventURL)
+	}
+}
+
 func (h *Host) OnRiddle(key, status string) {
+	dbg("OnRiddle key=%s status=%s", key, status)
 	h.mu.Lock()
 	st := h.state
 	if !st.Paid && st.Free > 0 {
@@ -438,27 +451,83 @@ func main() {
 
 	w.SetTitle("寻宝盛宴")
 	w.SetSize(1280, 820, webview.HintNone)
-	w.Bind("hudHost", h)
 
-	// 每次页面加载都会执行：只在活动页注入，别污染登录页
-	glue := string(qrJS) + "\n" + string(hudJS) + "\n" + string(engineJS) + `
-;(function(){
+	// webview_go 的 Bind 只接受「函数」，传结构体会静默失败 —— 所以逐个绑。
+	bind := func(name string, fn any) {
+		if err := w.Bind(name, fn); err != nil {
+			dbg("bind %s failed: %v", name, err)
+		}
+	}
+	bind("__ffOnReady", func(u string) { h.OnReady(u) })
+	bind("__ffOnHint", func(k string) { h.OnHint(k) })
+	bind("__ffOnRiddle", func(k, s string) { h.OnRiddle(k, s) })
+	bind("__ffOnLog", func(m string) { h.OnLog(m) })
+	bind("__ffStartAuto", func() { h.StartAuto() })
+	bind("__ffPaid", func() { h.Paid() })
+	bind("__ffLogin", func() { h.Login() })
+
+	// 每次页面加载都会执行：
+	// 1) 先挂 window.hudHost（页面 JS 只认这个对象）
+	// 2) 只有活动页才注入 HUD / 引擎
+	glue := `
+window.hudHost = {
+  onReady:   function(u){ return window.__ffOnReady(u); },
+  onHint:    function(k){ return window.__ffOnHint(k); },
+  onRiddle:  function(k,s){ return window.__ffOnRiddle(k,s); },
+  onLog:     function(m){ return window.__ffOnLog(m); },
+  startAuto: function(){ return window.__ffStartAuto(); },
+  paid:      function(){ return window.__ffPaid(); },
+  login:     function(){ return window.__ffLogin(); }
+};
+(function(){
   if (location.hostname !== "findersfeast.klei.com") return;
   if (window.__ffGlue) return;
   window.__ffGlue = true;
-  try { window.hudHost && window.hudHost.OnReady(location.href); } catch(e){}
+` + string(qrJS) + "\n" + string(hudJS) + "\n" + string(engineJS) + `
+  try { window.hudHost.onReady(location.href); } catch(e){}
   setInterval(async function(){
     try {
       var k = await window.FF.hint();
-      if (k) window.hudHost && window.hudHost.OnHint(k);
+      if (k) window.hudHost.onHint(k);
     } catch(e){}
   }, 2500);
 })();`
-	dbg("binding + init, navigating...")
+	dbg("binding + init, showing landing...")
 	w.Init(glue)
-	dbg("init done, navigate")
-	w.Navigate(eventURL)
-	dbg("navigate returned, entering Run()")
+	w.SetHtml(landingHTML)
+	dbg("landing set, entering Run()")
 	w.Run()
 	dbg("Run() returned")
 }
+
+const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>寻宝盛宴</title>
+<style>
+  :root{--bg:#0f1319;--card:#1b212a;--line:#2a323d;--fg:#e8eef5;--dim:#8b98a6;--blue:#4c8dff}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:radial-gradient(1200px 600px at 50% 0%,#223247,transparent),var(--bg);color:var(--fg);
+    font:15px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-user-select:none;user-select:none}
+  .wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+  .logo{font-size:44px}
+  h1{margin:0;font-size:26px;letter-spacing:.02em}
+  p{margin:0;color:var(--dim);font-size:13px;max-width:420px}
+  .btn{margin-top:10px;padding:14px 44px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-size:16px;font-weight:600;cursor:pointer;
+    box-shadow:0 8px 30px rgba(76,141,255,.35)}
+  .btn:hover{filter:brightness(1.08)}
+  .hint{margin-top:6px;font-size:12px;color:#5f6c7a}
+  .steps{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--dim)}
+  .step b{color:var(--fg);display:block;font-size:13px;margin-bottom:2px}
+</style></head><body>
+<div class="wrap">
+  <div class="logo">🦌</div>
+  <h1>寻宝盛宴</h1>
+  <p>登录后自动完成每日谜题。首次在前 4 题免费，之后扫码解锁全部。</p>
+  <button class="btn" onclick="window.hudHost && window.hudHost.login()">使用 Steam 登录</button>
+  <div class="hint">会打开 Klei 官方登录页，用 Steam 账号登录即可</div>
+  <div class="steps">
+    <div class="step"><b>1</b>点上方按钮登录</div>
+    <div class="step"><b>2</b>回到活动页后点「开始自动」</div>
+    <div class="step"><b>3</b>标签逐个变绿</div>
+  </div>
+</div>
+</body></html>`
