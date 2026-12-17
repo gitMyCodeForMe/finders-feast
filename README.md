@@ -1,8 +1,11 @@
 # 饥荒寻宝盛宴活动助手（Finder's Feast 自动领取）
 ## 下载
 
+> 客户端启动时会自动检查 `https://zhforweb.work/ff/version.json`，有新版本自动下载并替换重启（sha256 校验）。
+
+
 - 最新版（Windows）：[Releases](https://github.com/gitMyCodeForMe/finders-feast/releases)
-- 直接下载：[FinderFeast-v1.0.0-win64.exe](https://github.com/gitMyCodeForMe/finders-feast/releases/download/v1.0.0/FinderFeast-v1.0.0-win64.exe)
+- 直接下载：[FinderFeast-v1.0.2-win64.exe](https://github.com/gitMyCodeForMe/finders-feast/releases/download/v1.0.2/FinderFeast-v1.0.2-win64.exe)
 
 
 > 代码已开源：[github.com/gitMyCodeForMe/finders-feast](https://github.com/gitMyCodeForMe/finders-feast)
