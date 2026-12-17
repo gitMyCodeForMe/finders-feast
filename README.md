@@ -1,6 +1,6 @@
 # Finder's Feast 自动领取
 
-> 代码已开源：[github.com/your-account/finders-feast](https://github.com/your-account/finders-feast)
+> 代码已开源：[github.com/gitMyCodeForMe/finders-feast](https://github.com/gitMyCodeForMe/finders-feast)
 >
 > 完整配方包（JSON）为付费内容，**不在本仓库内**。
 

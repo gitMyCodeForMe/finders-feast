@@ -52,7 +52,7 @@
   `;
 
   /* 开源地址：改这一处即可 */
-  const REPO = "https://github.com/your-account/finders-feast";
+  const REPO = "https://github.com/gitMyCodeForMe/finders-feast";
 
   const HTML = `
   <div class="hd">
