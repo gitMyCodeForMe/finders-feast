@@ -517,6 +517,9 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
   .steps{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;justify-content:center}
   .step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--dim)}
   .step b{color:var(--fg);display:block;font-size:13px;margin-bottom:2px}
+  .foot{position:fixed;left:0;right:0;bottom:14px;text-align:center;font-size:12px;color:#5f6c7a}
+  .foot a{color:#7d8b9a;text-decoration:none}
+  .foot a:hover{color:var(--blue);text-decoration:underline}
 </style></head><body>
 <div class="wrap">
   <div class="logo">🦌</div>
@@ -530,4 +533,5 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
     <div class="step"><b>3</b>标签逐个变绿</div>
   </div>
 </div>
+<div class="foot">软件已开源 · <a href="https://github.com/gitMyCodeForMe/finders-feast" target="_blank" rel="noreferrer">github.com/gitMyCodeForMe/finders-feast</a> · 请放心使用</div>
 </body></html>`

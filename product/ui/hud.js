@@ -65,7 +65,7 @@
     <button class="go" id="ff-go" disabled>开始自动</button>
     <div class="st" id="ff-st">登录后自动加载进度</div>
   </div>
-  <div class="oss">代码已开源 · <a id="ff-repo" target="_blank" rel="noreferrer">GitHub</a></div>
+  <div class="oss">软件已开源 · <a id="ff-repo" target="_blank" rel="noreferrer">GitHub</a> · 请放心使用</div>
   <div class="mask" id="ff-mask">
     <div class="pay">
       <h3 id="ff-pay-title">解锁全部题目</h3>
