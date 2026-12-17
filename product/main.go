@@ -393,24 +393,46 @@ func maxInt(a, b int) int {
 	return b
 }
 
+func dbg(format string, a ...any) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		base = "."
+	}
+	dir := filepath.Join(base, "FinderFeast")
+	_ = os.MkdirAll(dir, 0o755)
+	f, err := os.OpenFile(filepath.Join(dir, "client.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	_, _ = fmt.Fprintf(f, "%s "+format+"\n", append([]any{time.Now().Format("2006-01-02 15:04:05.000")}, a...)...)
+}
+
 func main() {
 	base := flag.String("base", "https://zhforweb.work/ff", "授权 / 配方服务地址")
 	flag.Parse()
+	dbg("---- start args=%v ----", os.Args)
 
 	st := loadState()
+	dbg("state loaded device=%s license=%v", st.Device, st.License != "")
 	h := &Host{state: st, base: *base}
 	// 先按未付费拉一次（服务端只会给免费题）
 	if p, err := fetchPack(*base+"/pack", st.License, st.Device); err == nil {
 		h.pack = p
+		dbg("pack ok recipes=%d", len(p.Recipes))
 	} else {
+		dbg("pack fail: %v", err)
 		fmt.Println("配方包加载失败：", err)
 	}
 
 	hudJS, _ := assets.ReadFile("ui/hud.js")
 	engineJS, _ := assets.ReadFile("ui/engine.js")
 	qrJS, _ := assets.ReadFile("ui/qrcode.js")
+	dbg("assets hud=%d engine=%d qr=%d", len(hudJS), len(engineJS), len(qrJS))
 
+	dbg("creating webview...")
 	w := webview.New(false)
+	dbg("webview created")
 	defer w.Destroy()
 	h.w = w
 
@@ -432,8 +454,11 @@ func main() {
     } catch(e){}
   }, 2500);
 })();`
+	dbg("binding + init, navigating...")
 	w.Init(glue)
-
+	dbg("init done, navigate")
 	w.Navigate(eventURL)
+	dbg("navigate returned, entering Run()")
 	w.Run()
+	dbg("Run() returned")
 }
