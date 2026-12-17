@@ -47,17 +47,21 @@ type Pack struct {
 	Recipes map[string]Recipe `json:"recipes"`
 }
 
-func loadPack(src string) (*Pack, error) { return fetchPack(src, "") }
+func loadPack(src string) (*Pack, error) { return fetchPack(src, "", "") }
 
-// fetchPack 从授权服务取包：没 license 只能拿到免费题，且每题的配方都由服务端裁剪。
-func fetchPack(base, license string) (*Pack, error) {
+// fetchPack 从授权服务取包：没 license 只能拿到免费题；有 license 时必须带 device 校验。
+func fetchPack(base, license, device string) (*Pack, error) {
 	u := base
+	sep := "?"
+	if strings.Contains(u, "?") {
+		sep = "&"
+	}
 	if license != "" {
-		sep := "?"
-		if strings.Contains(u, "?") {
-			sep = "&"
-		}
 		u = u + sep + "license=" + license
+		sep = "&"
+	}
+	if device != "" {
+		u = u + sep + "device=" + device
 	}
 	raw, err := httpGet(u)
 	if err != nil {
@@ -316,12 +320,12 @@ func (h *Host) pollOrder(order string) {
 	for i := 0; i < 200; i++ {
 		time.Sleep(3 * time.Second)
 		h.mu.Lock()
-		base, cur := h.base, h.order
+		base, cur, device := h.base, h.order, h.state.Device
 		h.mu.Unlock()
 		if cur != order {
 			return // 已换单或已取消
 		}
-		raw, err := httpGet(base + "/api/pay/status?order=" + order)
+		raw, err := httpGet(base + "/api/pay/status?order=" + order + "&device=" + device)
 		if err != nil {
 			continue
 		}
@@ -349,7 +353,7 @@ func (h *Host) unlock(license string) {
 	h.mu.Unlock()
 	st.save()
 
-	if p, err := fetchPack(base, license); err == nil {
+	if p, err := fetchPack(base, license, st.Device); err == nil {
 		h.mu.Lock()
 		h.pack = p
 		h.mu.Unlock()
@@ -362,12 +366,12 @@ func (h *Host) unlock(license string) {
 // Paid 是 HUD 上「我已完成支付」：立即查一次，避免等轮询。
 func (h *Host) Paid() {
 	h.mu.Lock()
-	order, base := h.order, h.base
+	order, base, device := h.order, h.base, h.state.Device
 	h.mu.Unlock()
 	if order == "" {
 		return
 	}
-	if raw, err := httpGet(base + "/api/pay/status?order=" + order); err == nil {
+	if raw, err := httpGet(base + "/api/pay/status?order=" + order + "&device=" + device); err == nil {
 		var st struct {
 			Status  string `json:"status"`
 			License string `json:"license"`
@@ -390,13 +394,13 @@ func maxInt(a, b int) int {
 }
 
 func main() {
-	base := flag.String("base", "https://42.194.186.159/ff", "授权 / 配方服务地址")
+	base := flag.String("base", "https://zhforweb.work/ff", "授权 / 配方服务地址")
 	flag.Parse()
 
 	st := loadState()
 	h := &Host{state: st, base: *base}
 	// 先按未付费拉一次（服务端只会给免费题）
-	if p, err := fetchPack(*base+"/pack", st.License); err == nil {
+	if p, err := fetchPack(*base+"/pack", st.License, st.Device); err == nil {
 		h.pack = p
 	} else {
 		fmt.Println("配方包加载失败：", err)
