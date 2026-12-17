@@ -319,7 +319,26 @@ func (h *Host) StartAuto() {
 	h.eval(`window.FF&&window.FF.solveOne()`)
 }
 
+// askPay 展示购买选项（今日密钥 / 永久密钥）。
 func (h *Host) askPay() {
+	base := strings.TrimRight(h.base, "/")
+	if raw, err := httpGet(base + "/api/plans"); err == nil {
+		var plans map[string]any
+		if json.Unmarshal(raw, &plans) == nil {
+			if b, err2 := json.Marshal(plans); err2 == nil {
+				h.eval(fmt.Sprintf("window.hud&&window.hud.setPlans(%s)", string(b)))
+			}
+		}
+	}
+	h.eval(`window.hud&&window.hud.showPlans()`)
+	h.eval(`window.hud&&window.hud.setStatus("请选择要购买的密钥")`)
+}
+
+// Buy 由 HUD 的密钥选项按钮触发，plan = today | perm。
+func (h *Host) Buy(plan string) {
+	if plan != "perm" {
+		plan = "today"
+	}
 	h.mu.Lock()
 	device, base := h.state.Device, h.base
 	h.mu.Unlock()
@@ -327,12 +346,13 @@ func (h *Host) askPay() {
 	var resp struct {
 		Order   string `json:"order"`
 		Amount  int    `json:"amount"`
+		Plan    string `json:"plan"`
 		Mode    string `json:"mode"`
 		QR      string `json:"qr"`
 		CodeURL string `json:"codeUrl"`
 		Err     string `json:"error"`
 	}
-	if raw, err := httpPostForm(base + "/api/pay/create?device=" + device); err == nil {
+	if raw, err := httpPostForm(base + "/api/pay/create?device=" + device + "&plan=" + plan); err == nil {
 		_ = json.Unmarshal(raw, &resp)
 	}
 	if resp.Order == "" {
@@ -344,7 +364,11 @@ func (h *Host) askPay() {
 	h.order = resp.Order
 	h.mu.Unlock()
 
-	sub := fmt.Sprintf("订单 %s · ￥%.2f · 一次付费，包更新到活动结束", resp.Order, float64(resp.Amount)/100)
+	title := "今日密钥"
+	if plan == "perm" {
+		title = "永久密钥"
+	}
+	sub := fmt.Sprintf("%s · 订单 %s · ￥%.2f", title, resp.Order, float64(resp.Amount)/100)
 	qr := resp.QR
 	qrText := resp.CodeURL
 	errText := ""
@@ -503,6 +527,7 @@ func main() {
 	bind("__ffPaid", func() { h.Paid() })
 	bind("__ffLogin", func() { h.Login() })
 	bind("__ffOnError", func(m string) { h.OnError(m) })
+	bind("__ffBuy", func(p string) { h.Buy(p) })
 
 	// 每次页面加载都会执行：
 	// 1) 先挂 window.hudHost（页面 JS 只认这个对象）
@@ -517,7 +542,8 @@ window.hudHost = {
   onError:   function(m){ try { return window.__ffOnError(String(m).slice(0, 1500)); } catch(e){} },
   startAuto: function(){ return window.__ffStartAuto(); },
   paid:      function(){ return window.__ffPaid(); },
-  login:     function(){ return window.__ffLogin(); }
+  login:     function(){ return window.__ffLogin(); },
+  buy:       function(p){ return window.__ffBuy(p); }
 };
 window.addEventListener("error", function(ev){
   try { window.hudHost.onError((ev.message || "error") + " @ " + (ev.filename || "") + ":" + (ev.lineno || 0)); } catch(e){}
@@ -601,7 +627,7 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
 <div class="wrap">
   <div class="logo">🦌</div>
   <h1>饥荒寻宝盛宴活动助手</h1>
-  <p>每天新题自动跟进 · <b>前 4 题免费</b> · 一次付费 <b>2.9 元，包更新到活动结束</b></p>
+  <p>每天新题自动跟进 · <b>前 4 题免费</b> · 今日密钥 <b>2.9 元</b>（解锁至今） · 永久密钥 <b>9.9 元</b>（含未来新题）</p>
   <div class="safe">🔒 <b>放心登录</b>：点下面按钮后会打开 <b>Klei 官方登录页</b>（accounts.klei.com），走 <b>Steam 官方授权</b>。<br>本软件看不到、也不会保存你的账号和密码。</div>
   <button class="btn" autofocus onclick="window.hudHost && window.hudHost.login()">使用 Steam 登录（打开官方页面）</button>
   <div class="hint">登录全程在 Klei / Steam 官方页面里完成，凭据不经过本软件</div>
@@ -610,7 +636,7 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
     <div class="step"><b>2</b>回到活动页后点「开始自动」</div>
     <div class="step"><b>3</b>标签逐个变绿</div>
   </div>
-  <div class="pkg">📦 <b>配方包持续更新</b>：活动每天出新题，出题即同步；<b>一次付费，12/31 活动结束前一直可用</b></div>
+  <div class="pkg">📦 <b>配方包持续更新</b>：活动每天出新题，出题即同步；<b>今日密钥</b>解锁到购买当天，<b>永久密钥</b>后续新题也自动更新（一次付费）</div>
 </div>
 <div class="wxcard">
   <img src="__WECHAT__" alt="wechat">

@@ -46,6 +46,11 @@
   #ffhud .qr img{width:100%;height:100%;object-fit:contain}
   #ffhud #ff-wxqr{width:200px;height:254px;padding:6px}
   #ffhud .pay button{width:100%;padding:9px;border-radius:8px;border:1px solid #2a323d;background:#212832;color:#e8eef5;cursor:pointer;font-size:12px}
+  #ffhud .planbtn{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border-radius:10px;border:1px solid #2a323d;background:#212832;color:#e8eef5;cursor:pointer}
+  #ffhud .planbtn:hover{border-color:#4c8dff}
+  #ffhud .planbtn b{font-size:13px}
+  #ffhud .planbtn .pr{float:right;color:#f0b429;font-weight:700}
+  #ffhud .planbtn span.d{display:block;font-size:11px;color:#8b98a6;margin-top:3px;clear:both}
   #ffhud .err{color:#f85149;font-size:11px;text-align:center;padding:0 4px 8px}
   #ffhud .oss{padding:7px 14px;font-size:12px;text-align:center;color:#9fd8ae;
     background:rgba(63,185,80,.12);border-bottom:1px solid rgba(63,185,80,.35)}
@@ -73,9 +78,12 @@
     <div class="pay">
       <h3 id="ff-pay-title">解锁全部题目</h3>
       <p id="ff-pay-sub">免费额度已用完，扫码支付后继续</p>
-      <div class="qr" id="ff-qr">二维码</div>
-      <div class="err" id="ff-pay-err"></div>
-      <button id="ff-paid">我已完成支付</button>
+      <div id="ff-plans"></div>
+      <div id="ff-qrbox" style="display:none">
+        <div class="qr" id="ff-qr">二维码</div>
+        <div class="err" id="ff-pay-err"></div>
+        <button id="ff-paid">我已完成支付</button>
+      </div>
     </div>
   </div>
   <div class="mask" id="ff-wxmask">
@@ -87,7 +95,7 @@
     </div>
   </div>`;
 
-  const S = { loggedIn: false, user: "", quotaLeft: 4, items: [], running: false, status: "" };
+  const S = { loggedIn: false, user: "", quotaLeft: 4, items: [], running: false, status: "", plans: null };
 
   function mount() {
     const style = document.createElement("style");
@@ -123,6 +131,19 @@
 
   const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
 
+  function renderPlans() {
+    const root = document.getElementById("ffhud");
+    const box = root && root.querySelector("#ff-plans");
+    if (!box || !S.plans) return;
+    const one = (k) => {
+      const p = S.plans[k];
+      if (!p) return "";
+      return '<button class="planbtn" data-plan="' + k + '"><b>' + esc(p.title) + '</b><span class="pr">￥' + (p.price / 100).toFixed(2) + '</span><span class="d">' + esc(p.desc || "") + '</span></button>';
+    };
+    box.innerHTML = one("today") + one("perm");
+    box.querySelectorAll(".planbtn").forEach((b) => { b.onclick = () => bridge("buy", b.dataset.plan); });
+  }
+
   function render() {
     const root = document.getElementById("ffhud");
     if (!root) return;
@@ -157,9 +178,26 @@
     },
     setStatus(t) { S.status = t || ""; render(); },
     setRunning(b) { S.running = !!b; render(); },
+    setPlans(p) { S.plans = p; renderPlans(); },
+    showPlans() {
+      const m = document.getElementById("ff-mask");
+      if (!m) return;
+      const plans = document.getElementById("ff-plans");
+      const qrbox = document.getElementById("ff-qrbox");
+      if (plans) plans.style.display = "";
+      if (qrbox) qrbox.style.display = "none";
+      document.getElementById("ff-pay-title").textContent = "解锁全部题目";
+      document.getElementById("ff-pay-sub").textContent = "请选择购买一种密钥";
+      renderPlans();
+      m.classList.add("on");
+    },
     askPay(qrDataUrl, title, sub, err, qrText) {
       const m = document.getElementById("ff-mask");
       if (!m) return;
+      const plans = document.getElementById("ff-plans");
+      const qrbox = document.getElementById("ff-qrbox");
+      if (plans) plans.style.display = "none";
+      if (qrbox) qrbox.style.display = "";
       if (title) document.getElementById("ff-pay-title").textContent = title;
       if (sub) document.getElementById("ff-pay-sub").textContent = sub;
       document.getElementById("ff-pay-err").textContent = err || "";
