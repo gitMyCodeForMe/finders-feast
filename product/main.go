@@ -78,7 +78,7 @@ func fetchPack(base, license, device string) (*Pack, error) {
 }
 
 func httpGet(u string) ([]byte, error) {
-	c := &http.Client{Timeout: 20 * time.Second}
+	c := &http.Client{Timeout: 60 * time.Second}
 	res, err := c.Get(u)
 	if err != nil {
 		return nil, err
@@ -87,7 +87,8 @@ func httpGet(u string) ([]byte, error) {
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("GET %s -> %d", u, res.StatusCode)
 	}
-	return io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	// 下载 exe 用，上限给足（以前 4MB 会把 5.9MB 的 exe 截断）
+	return io.ReadAll(io.LimitReader(res.Body, 64<<20))
 }
 
 func httpPostForm(u string) ([]byte, error) {
@@ -425,6 +426,9 @@ func main() {
 	base := flag.String("base", "https://zhforweb.work/ff", "授权 / 配方服务地址")
 	flag.Parse()
 	dbg("---- start args=%v ----", os.Args)
+	if exe, err := os.Executable(); err == nil {
+		_ = os.Remove(exe + ".old") // 上次更新留下的旧 exe
+	}
 
 	st := loadState()
 	dbg("state loaded device=%s license=%v", st.Device, st.License != "")
@@ -514,6 +518,7 @@ window.hudHost = {
 	w.Init(glue)
 	w.SetHtml(landingHTML)
 	dbg("landing set, entering Run()")
+	go h.checkUpdate()
 	w.Run()
 	dbg("Run() returned")
 }
