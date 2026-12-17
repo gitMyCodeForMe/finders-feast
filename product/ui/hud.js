@@ -78,12 +78,23 @@
     <div class="pay">
       <h3 id="ff-pay-title">解锁全部题目</h3>
       <p id="ff-pay-sub">免费额度已用完，扫码支付后继续</p>
-      <div id="ff-plans"></div>
-      <div id="ff-qrbox" style="display:none">
+      <div id="ff-qrbox">
         <div class="qr" id="ff-qr">二维码</div>
         <div class="err" id="ff-pay-err"></div>
         <button id="ff-paid">我已完成支付</button>
       </div>
+      <div class="st" style="margin-top:8px"><span id="ff-havekey" style="color:#7ee2a0;cursor:pointer;text-decoration:underline">🎟 有密钥？点此输入</span></div>
+    </div>
+  </div>
+  <div class="mask" id="ff-keymask">
+    <div class="pay">
+      <h3>输入密钥</h3>
+      <p>输入你拿到的 CDKey（永久 FFP-… / 今日 FFT-…）</p>
+      <input id="ff-keyinput" placeholder="FFP-XXXX-XXXX-XXXX" autocomplete="off"
+        style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #2a323d;background:#0d1117;color:#e8eef5;font-size:13px;letter-spacing:.06em;text-align:center;text-transform:uppercase;margin-bottom:10px;outline:none">
+      <div class="err" id="ff-keyerr"></div>
+      <button id="ff-keyok" style="background:#4c8dff;border-color:#4c8dff;color:#fff;font-weight:600;padding:10px">兑换</button>
+      <button id="ff-keyclose" style="margin-top:8px">关闭</button>
     </div>
   </div>
   <div class="mask" id="ff-wxmask">
@@ -121,6 +132,18 @@
     };
     const wxc = el.querySelector("#ff-wxclose");
     if (wxc) wxc.onclick = () => el.querySelector("#ff-wxmask").classList.remove("on");
+    const hk = el.querySelector("#ff-havekey");
+    if (hk) hk.onclick = () => window.hud.openKey();
+    const kc = el.querySelector("#ff-keyclose");
+    if (kc) kc.onclick = () => window.hud.closeKey();
+    const ko = el.querySelector("#ff-keyok");
+    if (ko) ko.onclick = () => {
+      const inp = el.querySelector("#ff-keyinput");
+      const code = (inp && inp.value || "").trim().toUpperCase();
+      if (!code) return;
+      el.querySelector("#ff-keyerr").textContent = "兑换中…";
+      bridge("redeem", code);
+    };
     render();
   }
 
@@ -217,6 +240,16 @@
       m.classList.add("on");
     },
     payErr(msg) { document.getElementById("ff-pay-err").textContent = msg || ""; },
+    openKey() {
+      const m = document.getElementById("ff-keymask");
+      if (!m) return;
+      document.getElementById("ff-keyerr").textContent = "";
+      m.classList.add("on");
+      setTimeout(() => { const i = document.getElementById("ff-keyinput"); if (i) i.focus(); }, 50);
+    },
+    closeKey() { document.getElementById("ff-keymask")?.classList.remove("on"); },
+    keyErr(msg) { document.getElementById("ff-keyerr").textContent = msg || ""; },
+    keyOk() { window.hud.closeKey(); },
     closePay() { document.getElementById("ff-mask")?.classList.remove("on"); },
   };
 
