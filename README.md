@@ -25,7 +25,7 @@ client/      命令行客户端（开发 / 排障用）
 | 层 | 做法 |
 |---|---|
 | 免费 | 前 4 题（服务端 `freeKeys` 名单） |
-| 付费 | 微信 Native 扫码 → 回调 / 人工确认 → 发 license |
+| 付费 | 微信 Native 扫码（2.9 元）→ 回调 / 人工确认 → 发 license |
 | 配方 | **服务端裁剪后下发**：未付费的客户端根本拿不到后面的题 |
 | 防盗 | license = HMAC(device + 期限)；完整配方包只存在于服务器 |
 
@@ -64,8 +64,9 @@ POST /admin/confirm?key=&order=   人工确认到账
 
 ## 已知限制
 
-- 微信**自动**下单需要：商户 API 私钥 + 证书序列号 + 绑定的 appid。只配 APIv3 密钥时走"人工确认"模式
-- 反代层的 `express.json()` 会吃掉 POST body，所以下单接口同时接受 `?device=` 与 `X-Device`
+- 微信**自动**下单需要：商户 API 私钥 + 证书序列号（以 `apiclient_cert.pem` 里为准，别抄错）+ 绑定的 appid。缺任一项退化为"人工确认"模式
+- 反代层的 `express.json()` 会吃掉 POST body：`/ff` 已加入白名单（`server/deploy/patch_ff_body.py`），下单接口同时兼容 `?device=`、`X-Device`
+- 未配置 `platformCert` 时回调只校验"能否用 APIv3 密钥解出明文"（伪造需要拿到 APIv3 密钥）；建议补上平台证书做签名校验
 - 活动规则每天变，出新题只更新服务端 `pack.json`，客户端不用发版
 
 ## License

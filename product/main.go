@@ -29,7 +29,7 @@ import (
 	webview "github.com/webview/webview_go"
 )
 
-//go:embed ui/hud.js ui/engine.js
+//go:embed ui/hud.js ui/engine.js ui/qrcode.js
 var assets embed.FS
 
 const eventURL = "https://findersfeast.klei.com/"
@@ -298,6 +298,7 @@ func (h *Host) askPay() {
 
 	sub := fmt.Sprintf("订单 %s · ￥%.2f", resp.Order, float64(resp.Amount)/100)
 	qr := resp.QR
+	qrText := resp.CodeURL
 	errText := ""
 	if resp.Mode == "auto" && resp.CodeURL != "" {
 		sub += " · 请用微信扫码"
@@ -305,7 +306,7 @@ func (h *Host) askPay() {
 	if qr == "" && resp.Mode != "auto" {
 		errText = "收款码未配置，请联系客服报订单号"
 	}
-	h.eval(fmt.Sprintf("window.hud&&window.hud.askPay(%q, %q, %q, %q)", qr, "解锁全部题目", sub, errText))
+	h.eval(fmt.Sprintf("window.hud&&window.hud.askPay(%q, %q, %q, %q, %q)", qr, "解锁全部题目", sub, errText, qrText))
 	h.eval(`window.hud&&window.hud.setStatus("等待支付…")`)
 	go h.pollOrder(resp.Order)
 }
@@ -403,6 +404,7 @@ func main() {
 
 	hudJS, _ := assets.ReadFile("ui/hud.js")
 	engineJS, _ := assets.ReadFile("ui/engine.js")
+	qrJS, _ := assets.ReadFile("ui/qrcode.js")
 
 	w := webview.New(false)
 	defer w.Destroy()
@@ -413,7 +415,7 @@ func main() {
 	w.Bind("hudHost", h)
 
 	// 每次页面加载都会执行：只在活动页注入，别污染登录页
-	glue := string(hudJS) + "\n" + string(engineJS) + `
+	glue := string(qrJS) + "\n" + string(hudJS) + "\n" + string(engineJS) + `
 ;(function(){
   if (location.hostname !== "findersfeast.klei.com") return;
   if (window.__ffGlue) return;

@@ -135,14 +135,25 @@
     },
     setStatus(t) { S.status = t || ""; render(); },
     setRunning(b) { S.running = !!b; render(); },
-    askPay(qrDataUrl, title, sub, err) {
+    askPay(qrDataUrl, title, sub, err, qrText) {
       const m = document.getElementById("ff-mask");
       if (!m) return;
       if (title) document.getElementById("ff-pay-title").textContent = title;
       if (sub) document.getElementById("ff-pay-sub").textContent = sub;
       document.getElementById("ff-pay-err").textContent = err || "";
       const qr = document.getElementById("ff-qr");
-      if (qrDataUrl) qr.innerHTML = '<img src="' + qrDataUrl + '" alt="pay">';
+      if (qrText && window.qrcode) {
+        try {
+          const q = window.qrcode(0, "M");
+          q.addData(qrText);
+          q.make();
+          qr.innerHTML = q.createImgTag(5, 4);
+        } catch (e) { qr.textContent = qrText; }
+      } else if (qrDataUrl) {
+        qr.innerHTML = '<img src="' + qrDataUrl + '" alt="pay">';
+      } else if (qrText) {
+        qr.textContent = qrText;
+      }
       m.classList.add("on");
     },
     payErr(msg) { document.getElementById("ff-pay-err").textContent = msg || ""; },
