@@ -480,17 +480,35 @@ window.hudHost = {
   login:     function(){ return window.__ffLogin(); }
 };
 (function(){
-  if (location.hostname !== "findersfeast.klei.com") return;
-  if (window.__ffGlue) return;
-  window.__ffGlue = true;
+  if (location.hostname === "findersfeast.klei.com") {
+    if (window.__ffGlue) return;
+    window.__ffGlue = true;
 ` + string(qrJS) + "\n" + string(hudJS) + "\n" + string(engineJS) + `
-  try { window.hudHost.onReady(location.href); } catch(e){}
-  setInterval(async function(){
-    try {
-      var k = await window.FF.hint();
-      if (k) window.hudHost.onHint(k);
-    } catch(e){}
-  }, 2500);
+    try { window.hudHost.onReady(location.href); } catch(e){}
+    setInterval(async function(){
+      try {
+        var k = await window.FF.hint();
+        if (k) window.hudHost.onHint(k);
+      } catch(e){}
+    }, 2500);
+    return;
+  }
+  /* 登录相关页面（accounts.klei.com / steamcommunity.com）：挂一个右上角状态角标，
+     提醒用户"还在登录中"，别以为软件退了 */
+  if (location.protocol !== "https:") return;
+  function mountBadge(){
+    if (document.getElementById("ff-badge")) return;
+    var d = document.createElement("div");
+    d.id = "ff-badge";
+    d.textContent = "🦌 寻宝盛宴 · 等待 Steam 登录…";
+    d.style.cssText = "position:fixed;top:12px;right:12px;z-index:2147483647;background:#14181f;color:#e8eef5;" +
+      "border:1px solid rgba(63,185,80,.45);border-radius:10px;padding:8px 12px;" +
+      "font:13px/1.4 -apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;" +
+      "box-shadow:0 6px 24px rgba(0,0,0,.45);pointer-events:none";
+    (document.body || document.documentElement).appendChild(d);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountBadge);
+  else mountBadge();
 })();`
 	dbg("binding + init, showing landing...")
 	w.Init(glue)
@@ -531,7 +549,7 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
   <h1>寻宝盛宴</h1>
   <p>登录后自动完成每日谜题。前 4 题免费，之后扫码解锁全部。</p>
   <div class="safe">🔒 <b>放心登录</b>：点下面按钮后会打开 <b>Klei 官方登录页</b>（accounts.klei.com），走 <b>Steam 官方授权</b>。<br>本软件看不到、也不会保存你的账号和密码。</div>
-  <button class="btn" onclick="window.hudHost && window.hudHost.login()">使用 Steam 登录（打开官方页面）</button>
+  <button class="btn" autofocus onclick="window.hudHost && window.hudHost.login()">使用 Steam 登录（打开官方页面）</button>
   <div class="hint">登录全程在 Klei / Steam 官方页面里完成，凭据不经过本软件</div>
   <div class="steps">
     <div class="step"><b>1</b>点上方按钮登录</div>
