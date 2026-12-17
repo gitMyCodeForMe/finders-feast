@@ -506,17 +506,20 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:radial-gradient(1200px 600px at 50% 0%,#223247,transparent),var(--bg);color:var(--fg);
     font:15px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-user-select:none;user-select:none}
-  .wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
-  .logo{font-size:44px}
-  h1{margin:0;font-size:26px;letter-spacing:.02em}
-  p{margin:0;color:var(--dim);font-size:13px;max-width:420px}
-  .btn{margin-top:10px;padding:14px 44px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-size:16px;font-weight:600;cursor:pointer;
-    box-shadow:0 8px 30px rgba(76,141,255,.35)}
+  .wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+  .logo{font-size:58px;line-height:1}
+  h1{margin:0;font-size:34px;letter-spacing:.02em}
+  p{margin:0;color:var(--dim);font-size:16px;max-width:560px}
+  .safe{margin-top:2px;background:rgba(63,185,80,.10);border:1px solid rgba(63,185,80,.45);border-radius:12px;
+    padding:12px 18px;font-size:15px;color:#c8e6cf;max-width:600px;text-align:left;line-height:1.7}
+  .safe b{color:#7ee2a0}
+  .btn{margin-top:12px;padding:18px 64px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-size:21px;font-weight:700;cursor:pointer;
+    box-shadow:0 10px 36px rgba(76,141,255,.4);letter-spacing:.02em}
   .btn:hover{filter:brightness(1.08)}
-  .hint{margin-top:6px;font-size:12px;color:#5f6c7a}
-  .steps{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;justify-content:center}
-  .step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--dim)}
-  .step b{color:var(--fg);display:block;font-size:13px;margin-bottom:2px}
+  .hint{margin-top:2px;font-size:14px;color:#6c7a89}
+  .steps{display:flex;gap:12px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:13px;color:var(--dim)}
+  .step b{color:var(--fg);display:block;font-size:14px;margin-bottom:2px}
   .foot{position:fixed;left:0;right:0;bottom:14px;text-align:center;font-size:12px;color:#5f6c7a}
   .foot a{color:#7d8b9a;text-decoration:none}
   .foot a:hover{color:var(--blue);text-decoration:underline}
@@ -524,9 +527,10 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
 <div class="wrap">
   <div class="logo">🦌</div>
   <h1>寻宝盛宴</h1>
-  <p>登录后自动完成每日谜题。首次在前 4 题免费，之后扫码解锁全部。</p>
-  <button class="btn" onclick="window.hudHost && window.hudHost.login()">使用 Steam 登录</button>
-  <div class="hint">会打开 Klei 官方登录页，用 Steam 账号登录即可</div>
+  <p>登录后自动完成每日谜题。前 4 题免费，之后扫码解锁全部。</p>
+  <div class="safe">🔒 <b>放心登录</b>：点下面按钮后会打开 <b>Klei 官方登录页</b>（accounts.klei.com），走 <b>Steam 官方授权</b>。<br>本软件看不到、也不会保存你的账号和密码。</div>
+  <button class="btn" onclick="window.hudHost && window.hudHost.login()">使用 Steam 登录（打开官方页面）</button>
+  <div class="hint">登录全程在 Klei / Steam 官方页面里完成，凭据不经过本软件</div>
   <div class="steps">
     <div class="step"><b>1</b>点上方按钮登录</div>
     <div class="step"><b>2</b>回到活动页后点「开始自动」</div>
