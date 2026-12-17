@@ -16,7 +16,6 @@
 
 ```
 product/     客户端（Windows 单 exe，WebView2 + 浮层 HUD）
-server/      授权服务（配方分包 + 订单 + 微信支付）
 packs/       sample.json = 前 4 题（免费）；完整包在服务端
 js/          浏览器引擎（调试用，与客户端内嵌的是同一份）
 client/      命令行客户端（开发 / 排障用）
@@ -43,20 +42,15 @@ client/      命令行客户端（开发 / 排障用）
 # 客户端（Windows，需 CGO + MSVC / mingw）
 cd product && go build -ldflags "-s -w -H windowsgui" -o FinderFeast.exe
 
-# 服务端（Linux）
-cd server && GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -o ff-server
+# 服务端
+# 源码为私有，不在本仓库（本仓库只包含客户端与示例配方）
 ```
 
 ## 服务端部署
 
-```bash
-install -m755 ff-server /root/ff/ff-server
-install -m600 config.example.json /etc/ff/config.json   # 填自己的密钥
-cp packs/recipes.core.json /root/ff/pack.json           # 完整包，不进仓库
-
-systemctl enable ff --now
-
-# 反代：把 /ff 指到 127.0.0.1:8790，见 server/deploy/patch_ff.py
+```
+服务端部署在作者服务器上（/ff 前缀经 443 反代到 127.0.0.1:8790），
+涉及微信商户密钥，源码与配置均不公开。
 ```
 
 接口：
@@ -73,7 +67,7 @@ POST /admin/confirm?key=&order=   人工确认到账
 ## 已知限制
 
 - 微信**自动**下单需要：商户 API 私钥 + 证书序列号（以 `apiclient_cert.pem` 里为准，别抄错）+ 绑定的 appid。缺任一项退化为"人工确认"模式
-- 反代层的 `express.json()` 会吃掉 POST body：`/ff` 已加入白名单（`server/deploy/patch_ff_body.py`），下单接口同时兼容 `?device=`、`X-Device`
+- 反代层的 `express.json()` 会吃掉 POST body：`/ff` 已加入白名单，下单接口同时兼容 `?device=`、`X-Device`
 - 未配置 `platformCert` 时回调只校验"能否用 APIv3 密钥解出明文"（伪造需要拿到 APIv3 密钥）；建议补上平台证书做签名校验
 - 活动规则每天变，出新题只更新服务端 `pack.json`，客户端不用发版
 
