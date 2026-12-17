@@ -14,6 +14,7 @@ package main
 import (
 	"crypto/rand"
 	"embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
@@ -29,7 +30,7 @@ import (
 	webview "github.com/webview/webview_go"
 )
 
-//go:embed ui/hud.js ui/engine.js ui/qrcode.js
+//go:embed ui/hud.js ui/engine.js ui/qrcode.js ui/wechat.jpg
 var assets embed.FS
 
 const eventURL = "https://findersfeast.klei.com/"
@@ -257,6 +258,35 @@ func (h *Host) OnRiddle(key, status string) {
 
 func (h *Host) OnLog(msg string) { /* 留给控制台/后续日志面板 */ }
 
+// OnError 是页面 JS 报错（window.onerror / unhandledrejection）回调。
+func (h *Host) OnError(msg string) { h.reportError("js", msg) }
+
+// reportError 把错误上报给服务端（best-effort，失败也不影响用户）。
+func (h *Host) reportError(kind, msg string) {
+	if len(msg) > 2000 {
+		msg = msg[:2000]
+	}
+	dbg("report %s: %s", kind, msg)
+	b, _ := json.Marshal(map[string]any{
+		"device":  h.state.Device,
+		"version": appVersion,
+		"kind":    kind,
+		"msg":     msg,
+		"url":     h.url,
+	})
+	go func() {
+		c := &http.Client{Timeout: 8 * time.Second}
+		req, err := http.NewRequest(http.MethodPost, strings.TrimRight(h.base, "/")+"/api/report", strings.NewReader(string(b)))
+		if err != nil {
+			return
+		}
+		req.Header.Set("Content-Type", "application/json")
+		if res, err := c.Do(req); err == nil {
+			_ = res.Body.Close()
+		}
+	}()
+}
+
 func (h *Host) StartAuto() {
 	h.mu.Lock()
 	if h.busy {
@@ -314,7 +344,7 @@ func (h *Host) askPay() {
 	h.order = resp.Order
 	h.mu.Unlock()
 
-	sub := fmt.Sprintf("订单 %s · ￥%.2f", resp.Order, float64(resp.Amount)/100)
+	sub := fmt.Sprintf("订单 %s · ￥%.2f · 一次付费，包更新到活动结束", resp.Order, float64(resp.Amount)/100)
 	qr := resp.QR
 	qrText := resp.CodeURL
 	errText := ""
@@ -439,13 +469,16 @@ func main() {
 		dbg("pack ok recipes=%d", len(p.Recipes))
 	} else {
 		dbg("pack fail: %v", err)
+		h.reportError("pack", err.Error())
 		fmt.Println("配方包加载失败：", err)
 	}
 
 	hudJS, _ := assets.ReadFile("ui/hud.js")
 	engineJS, _ := assets.ReadFile("ui/engine.js")
 	qrJS, _ := assets.ReadFile("ui/qrcode.js")
-	dbg("assets hud=%d engine=%d qr=%d", len(hudJS), len(engineJS), len(qrJS))
+	wechatJPG, _ := assets.ReadFile("ui/wechat.jpg")
+	wechatURL := "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(wechatJPG)
+	dbg("assets hud=%d engine=%d qr=%d wechat=%d", len(hudJS), len(engineJS), len(qrJS), len(wechatJPG))
 
 	dbg("creating webview...")
 	w := webview.New(false)
@@ -469,20 +502,29 @@ func main() {
 	bind("__ffStartAuto", func() { h.StartAuto() })
 	bind("__ffPaid", func() { h.Paid() })
 	bind("__ffLogin", func() { h.Login() })
+	bind("__ffOnError", func(m string) { h.OnError(m) })
 
 	// 每次页面加载都会执行：
 	// 1) 先挂 window.hudHost（页面 JS 只认这个对象）
 	// 2) 只有活动页才注入 HUD / 引擎
 	glue := `
+window.__ffWechat = "` + wechatURL + `";
 window.hudHost = {
   onReady:   function(u){ return window.__ffOnReady(u); },
   onHint:    function(k){ return window.__ffOnHint(k); },
   onRiddle:  function(k,s){ return window.__ffOnRiddle(k,s); },
   onLog:     function(m){ return window.__ffOnLog(m); },
+  onError:   function(m){ try { return window.__ffOnError(String(m).slice(0, 1500)); } catch(e){} },
   startAuto: function(){ return window.__ffStartAuto(); },
   paid:      function(){ return window.__ffPaid(); },
   login:     function(){ return window.__ffLogin(); }
 };
+window.addEventListener("error", function(ev){
+  try { window.hudHost.onError((ev.message || "error") + " @ " + (ev.filename || "") + ":" + (ev.lineno || 0)); } catch(e){}
+}, true);
+window.addEventListener("unhandledrejection", function(ev){
+  try { window.hudHost.onError("unhandledrejection: " + ((ev.reason && (ev.reason.stack || ev.reason.message)) || ev.reason)); } catch(e){}
+});
 (function(){
   if (location.hostname === "findersfeast.klei.com") {
     if (window.__ffGlue) return;
@@ -516,7 +558,7 @@ window.hudHost = {
 })();`
 	dbg("binding + init, showing landing...")
 	w.Init(glue)
-	w.SetHtml(landingHTML)
+	w.SetHtml(strings.ReplaceAll(landingHTML, "__WECHAT__", wechatURL))
 	dbg("landing set, entering Run()")
 	go h.checkUpdate()
 	w.Run()
@@ -547,12 +589,19 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
     color:#c8e6cf;background:rgba(63,185,80,.15);border-bottom:1px solid rgba(63,185,80,.45);letter-spacing:.01em}
   .topbar a{color:#7ee2a0;text-decoration:none}
   .topbar a:hover{text-decoration:underline}
+  p b{color:var(--fg)}
+  .pkg{margin-top:10px;padding:10px 16px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:13px;color:var(--dim);max-width:640px}
+  .pkg b{color:#7ee2a0}
+  .wxcard{position:fixed;right:18px;bottom:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:10px;text-align:center;font-size:11px;color:var(--dim);line-height:1.5}
+  .wxcard img{width:120px;height:auto;display:block;border-radius:8px;background:#fff;margin:0 0 6px}
+  .wxcard b{color:var(--fg);font-size:12px}
 </style></head><body>
 <div class="topbar">✅ 软件已开源 · 源码公开可查 · <a href="https://github.com/gitMyCodeForMe/finders-feast" target="_blank" rel="noreferrer">github.com/gitMyCodeForMe/finders-feast</a> · 请放心使用</div>
 <div class="wrap">
   <div class="logo">🦌</div>
   <h1>饥荒寻宝盛宴活动助手</h1>
-  <p>登录后自动完成每日谜题。前 4 题免费，之后扫码解锁全部。</p>
+  <p>每天新题自动跟进 · <b>前 4 题免费</b> · 一次付费 <b>2.9 元，包更新到活动结束</b></p>
   <div class="safe">🔒 <b>放心登录</b>：点下面按钮后会打开 <b>Klei 官方登录页</b>（accounts.klei.com），走 <b>Steam 官方授权</b>。<br>本软件看不到、也不会保存你的账号和密码。</div>
   <button class="btn" autofocus onclick="window.hudHost && window.hudHost.login()">使用 Steam 登录（打开官方页面）</button>
   <div class="hint">登录全程在 Klei / Steam 官方页面里完成，凭据不经过本软件</div>
@@ -561,5 +610,10 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
     <div class="step"><b>2</b>回到活动页后点「开始自动」</div>
     <div class="step"><b>3</b>标签逐个变绿</div>
   </div>
+  <div class="pkg">📦 <b>配方包持续更新</b>：活动每天出新题，出题即同步；<b>一次付费，12/31 活动结束前一直可用</b></div>
+</div>
+<div class="wxcard">
+  <img src="__WECHAT__" alt="wechat">
+  扫码加微信<br><b>张洪硕</b><br>问题 / 售后
 </div>
 </body></html>`

@@ -26,7 +26,7 @@ import (
 )
 
 // 每次发版改这里（并同步更新服务端的 version.json）
-const appVersion = "1.0.2"
+const appVersion = "1.0.3"
 
 type versionInfo struct {
 	Version string `json:"version"`
@@ -78,18 +78,21 @@ func (h *Host) checkUpdate() {
 	data, err := httpGet(vi.URL)
 	if err != nil {
 		dbg("update: download failed: %v", err)
+		h.reportError("update", "download failed: "+err.Error())
 		return
 	}
 	if vi.SHA256 != "" {
 		sum := sha256.Sum256(data)
 		if !strings.EqualFold(hex.EncodeToString(sum[:]), vi.SHA256) {
 			dbg("update: sha256 mismatch, abort")
+			h.reportError("update", "sha256 mismatch")
 			return
 		}
 	}
 	tmp := filepath.Join(os.TempDir(), "FinderFeast-update.exe")
 	if err := os.WriteFile(tmp, data, 0o755); err != nil {
 		dbg("update: write temp failed: %v", err)
+		h.reportError("update", "write temp: "+err.Error())
 		return
 	}
 	self, err := os.Executable()
@@ -101,6 +104,7 @@ func (h *Host) checkUpdate() {
 	time.Sleep(500 * time.Millisecond)
 	if err := applyUpdate(self, tmp); err != nil {
 		dbg("update: apply failed: %v", err)
+		h.reportError("update", "apply failed: "+err.Error())
 	}
 }
 

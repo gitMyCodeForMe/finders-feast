@@ -44,6 +44,7 @@
   #ffhud .pay p{margin:0 0 12px;font-size:11px;color:#8b98a6}
   #ffhud .qr{width:150px;height:150px;margin:0 auto 10px;background:#fff;border-radius:8px;display:grid;place-items:center;color:#111;font-size:10px;overflow:hidden}
   #ffhud .qr img{width:100%;height:100%;object-fit:contain}
+  #ffhud #ff-wxqr{width:200px;height:254px;padding:6px}
   #ffhud .pay button{width:100%;padding:9px;border-radius:8px;border:1px solid #2a323d;background:#212832;color:#e8eef5;cursor:pointer;font-size:12px}
   #ffhud .err{color:#f85149;font-size:11px;text-align:center;padding:0 4px 8px}
   #ffhud .oss{padding:7px 14px;font-size:12px;text-align:center;color:#9fd8ae;
@@ -63,9 +64,10 @@
   <div class="oss">✅ 软件已开源 · <a id="ff-repo" target="_blank" rel="noreferrer">GitHub</a> · 请放心使用</div>
   <div class="body"><div class="grid" id="ff-chips"></div></div>
   <div class="ft">
-    <div class="quota" id="ff-quota">免费额度：<b>4</b> 题</div>
+    <div class="quota" id="ff-quota">前 4 题免费 · 2.9 元包更新到活动结束</div>
     <button class="go" id="ff-go" disabled>开始自动</button>
     <div class="st" id="ff-st">登录后自动加载进度</div>
+    <div class="st" style="margin-top:-4px"><span id="ff-wx" style="color:#7ee2a0;cursor:pointer;text-decoration:underline">💬 联系作者微信</span></div>
   </div>
   <div class="mask" id="ff-mask">
     <div class="pay">
@@ -74,6 +76,14 @@
       <div class="qr" id="ff-qr">二维码</div>
       <div class="err" id="ff-pay-err"></div>
       <button id="ff-paid">我已完成支付</button>
+    </div>
+  </div>
+  <div class="mask" id="ff-wxmask">
+    <div class="pay">
+      <h3>联系作者</h3>
+      <p>扫码加微信（备注：寻宝），有问题随时找我</p>
+      <div class="qr" id="ff-wxqr"></div>
+      <button id="ff-wxclose">关闭</button>
     </div>
   </div>`;
 
@@ -92,6 +102,17 @@
     el.querySelector("#ff-paid").onclick = () => bridge("paid");
     const a = el.querySelector("#ff-repo");
     if (a) { a.href = REPO; a.textContent = REPO.replace(/^https?:\/\//, ""); }
+    const wx = el.querySelector("#ff-wx");
+    if (wx) wx.onclick = () => {
+      const q = el.querySelector("#ff-wxqr");
+      if (q && !q.querySelector("img")) {
+        const url = window.__ffWechat || "";
+        q.innerHTML = url ? '<img src="' + url + '" alt="wechat">' : "未配置微信二维码";
+      }
+      el.querySelector("#ff-wxmask").classList.add("on");
+    };
+    const wxc = el.querySelector("#ff-wxclose");
+    if (wxc) wxc.onclick = () => el.querySelector("#ff-wxmask").classList.remove("on");
     render();
   }
 
@@ -107,8 +128,8 @@
     if (!root) return;
     root.querySelector("#ff-who").textContent = S.loggedIn ? S.user : "未登录";
     root.querySelector("#ff-quota").innerHTML = S.loggedIn
-      ? (S.quotaLeft > 0 ? "免费额度：<b>" + S.quotaLeft + "</b> 题" : "免费额度已用完")
-      : "免费额度：<b>4</b> 题";
+      ? (S.quotaLeft > 0 ? "免费额度：<b>" + S.quotaLeft + "</b> 题 · 2.9 元包更新到活动结束" : "额度已用完 · 2.9 元解锁全部（包更新到活动结束）")
+      : "前 4 题免费 · 2.9 元包更新到活动结束";
     root.querySelector("#ff-chips").innerHTML = S.items.map((it) => {
       const cls = it.state === "done" ? "done" : it.state === "doing" ? "doing" : it.state === "locked" ? "locked" : "";
       return '<div class="chip ' + cls + '"><i class="dot"></i><span class="nm">' + esc(it.name) + "</span></div>";
