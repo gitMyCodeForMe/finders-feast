@@ -46,8 +46,9 @@
   #ffhud .qr img{width:100%;height:100%;object-fit:contain}
   #ffhud .pay button{width:100%;padding:9px;border-radius:8px;border:1px solid #2a323d;background:#212832;color:#e8eef5;cursor:pointer;font-size:12px}
   #ffhud .err{color:#f85149;font-size:11px;text-align:center;padding:0 4px 8px}
-  #ffhud .oss{padding:7px 14px 9px;font-size:11px;color:#6c7784;text-align:center;border-top:1px solid #2a323d}
-  #ffhud .oss a{color:#7d8b9a;text-decoration:none}
+  #ffhud .oss{padding:7px 14px;font-size:12px;text-align:center;color:#9fd8ae;
+    background:rgba(63,185,80,.12);border-bottom:1px solid rgba(63,185,80,.35)}
+  #ffhud .oss a{color:#7ee2a0;text-decoration:none;font-weight:600}
   #ffhud .oss a:hover{color:#4c8dff;text-decoration:underline}
   `;
 
@@ -59,13 +60,13 @@
     <div class="brand">🦌 寻宝盛宴</div>
     <div class="who" id="ff-who">未登录</div>
   </div>
+  <div class="oss">✅ 软件已开源 · <a id="ff-repo" target="_blank" rel="noreferrer">GitHub</a> · 请放心使用</div>
   <div class="body"><div class="grid" id="ff-chips"></div></div>
   <div class="ft">
     <div class="quota" id="ff-quota">免费额度：<b>4</b> 题</div>
     <button class="go" id="ff-go" disabled>开始自动</button>
     <div class="st" id="ff-st">登录后自动加载进度</div>
   </div>
-  <div class="oss">软件已开源 · <a id="ff-repo" target="_blank" rel="noreferrer">GitHub</a> · 请放心使用</div>
   <div class="mask" id="ff-mask">
     <div class="pay">
       <h3 id="ff-pay-title">解锁全部题目</h3>

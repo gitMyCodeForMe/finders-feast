@@ -520,10 +520,12 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
   .steps{display:flex;gap:12px;margin-top:10px;flex-wrap:wrap;justify-content:center}
   .step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:13px;color:var(--dim)}
   .step b{color:var(--fg);display:block;font-size:14px;margin-bottom:2px}
-  .foot{position:fixed;left:0;right:0;bottom:14px;text-align:center;font-size:12px;color:#5f6c7a}
-  .foot a{color:#7d8b9a;text-decoration:none}
-  .foot a:hover{color:var(--blue);text-decoration:underline}
+  .topbar{position:fixed;left:0;right:0;top:0;padding:11px 16px;text-align:center;font-size:17px;font-weight:700;
+    color:#c8e6cf;background:rgba(63,185,80,.15);border-bottom:1px solid rgba(63,185,80,.45);letter-spacing:.01em}
+  .topbar a{color:#7ee2a0;text-decoration:none}
+  .topbar a:hover{text-decoration:underline}
 </style></head><body>
+<div class="topbar">✅ 软件已开源 · 源码公开可查 · <a href="https://github.com/gitMyCodeForMe/finders-feast" target="_blank" rel="noreferrer">github.com/gitMyCodeForMe/finders-feast</a> · 请放心使用</div>
 <div class="wrap">
   <div class="logo">🦌</div>
   <h1>寻宝盛宴</h1>
@@ -537,5 +539,4 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
     <div class="step"><b>3</b>标签逐个变绿</div>
   </div>
 </div>
-<div class="foot">软件已开源 · <a href="https://github.com/gitMyCodeForMe/finders-feast" target="_blank" rel="noreferrer">github.com/gitMyCodeForMe/finders-feast</a> · 请放心使用</div>
 </body></html>`
