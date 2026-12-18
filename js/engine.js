@@ -229,9 +229,43 @@
         }
       }
     },
+    /** 连续点击同一批物件直到变形（草垛 → 被解救的小牛） */
+    async uncover(st, r, targets) {
+      const gap = r.gap || CFG.gap;
+      for (const t of targets) {
+        if (S.abort) return;
+        for (let i = 0; i < (r.maxClicks || 12); i++) {
+          const cur = await getState();
+          const el = cur.DynamicElements.find((q) => q.ID === t.ID);
+          if (!el || !r.arts.includes(shortArt(el.Filename))) break;
+          const p = await pointOf(el, r);
+          out(`  解救 ${el.ID} (${shortArt(el.Filename)}) 第 ${i + 1} 次 @${p.x},${p.y}`);
+          const s2 = await tap(p.x, p.y, gap, { id: el.ID, art: shortArt(el.Filename) });
+          const a = s2 && s2.DynamicElements.find((q) => q.ID === t.ID);
+          if (!a || !r.arts.includes(shortArt(a.Filename))) {
+            out(`   ↳ ${a ? shortArt(a.Filename) : "消失"}`);
+            break;
+          }
+        }
+      }
+    },
   };
 
   /* ------------------------------------------------------------- 单题/主循环 */
+  const giftOf = (st, r) => {
+    if (!r || !Array.isArray(r.giftArts) || !r.giftArts.length) return null;
+    return (st.DynamicElements || []).find((e) => r.giftArts.includes(shortArt(e.Filename)));
+  };
+
+  async function clickGift(st, r) {
+    const g = giftOf(st, r);
+    if (!g) return false;
+    const p = await pointOf(g, r);
+    out(`  🎁 点击礼包 ${g.ID} (${shortArt(g.Filename)}) @${p.x},${p.y}`);
+    await tap(p.x, p.y, CFG.gap, { id: g.ID, art: shortArt(g.Filename) });
+    return true;
+  }
+
   async function solve(key) {
     const r = S.pack && S.pack.recipes && S.pack.recipes[key];
     if (!r) { warn(`配方包里没有 ${key}`); return { ok: false, reason: "no-recipe" }; }
@@ -242,6 +276,7 @@
 
     for (let pass = 0; pass < CFG.maxPass && !S.abort; pass++) {
       const st = await getState();
+      if (giftOf(st, r)) { await clickGift(st, r); return { ok: true, reason: "gift" }; }
       if (arrowOn(st)) { out("  ✅ 右箭头已亮"); return { ok: true, reason: "arrow" }; }
       const targets = pick(st.DynamicElements, r.arts);
       if (!targets.length) { out("  目标已清空"); return { ok: true, reason: "cleared" }; }
@@ -254,8 +289,17 @@
   async function advance() {
     S.active = "advance";
     out(`  结算 / 下一题 @${CFG.table.x},${CFG.table.y}`);
+    const before = hintOf(await getState());
     await tap(CFG.table.x, CFG.table.y, CFG.slowGap, { id: "table" });
+    let st = await getState();
+    if (hintOf(st) === before) {
+      // 可能需要点两次卷轴：第一次打开/合上卷轴，第二次才切到下一题
+      out(`  再点一次卷轴推进 @${CFG.table.x},${CFG.table.y}`);
+      await tap(CFG.table.x, CFG.table.y, CFG.slowGap, { id: "table" });
+      st = await getState();
+    }
     S.active = null;
+    return hintOf(st);
   }
 
   async function inspect() {
