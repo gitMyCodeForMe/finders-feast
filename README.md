@@ -5,7 +5,7 @@
 
 
 - 最新版（Windows）：[Releases](https://github.com/gitMyCodeForMe/finders-feast/releases)
-- 直接下载：[FinderFeast-v1.0.8-win64.exe](https://github.com/gitMyCodeForMe/finders-feast/releases/download/v1.0.8/FinderFeast-v1.0.8-win64.exe)
+- 直接下载：[FinderFeast-v1.0.9-win64.exe](https://github.com/gitMyCodeForMe/finders-feast/releases/download/v1.0.9/FinderFeast-v1.0.9-win64.exe)
 
 
 > 代码已开源：[github.com/gitMyCodeForMe/finders-feast](https://github.com/gitMyCodeForMe/finders-feast)

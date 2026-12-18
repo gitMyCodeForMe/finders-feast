@@ -425,13 +425,15 @@ func (h *Host) askPay() {
 
 	sub := fmt.Sprintf("￥%.2f · 一次付费，永久解锁（含后续新题） · 订单 %s", float64(resp.Amount)/100, resp.Order)
 	qr, qrText, errText := resp.QR, resp.CodeURL, ""
+	title := "解锁全部题目"
 	if resp.Mode == "auto" && resp.CodeURL != "" {
-		sub += " · 请用微信扫码"
+		title = fmt.Sprintf("微信支付 ￥%.2f", float64(resp.Amount)/100)
+		sub = fmt.Sprintf("请打开微信「扫一扫」，扫描下方二维码支付 · 支付后自动解锁 · 订单 %s", resp.Order)
 	}
 	if qr == "" && resp.Mode != "auto" {
 		errText = "收款码未配置，请联系客服报订单号"
 	}
-	h.eval(fmt.Sprintf("window.hud&&window.hud.askPay(%q, %q, %q, %q, %q)", qr, "解锁全部题目", sub, errText, qrText))
+	h.eval(fmt.Sprintf("window.hud&&window.hud.askPay(%q, %q, %q, %q, %q)", qr, title, sub, errText, qrText))
 	h.eval(`window.hud&&window.hud.setStatus("等待支付…")`)
 	go h.pollOrder(resp.Order)
 }
@@ -689,7 +691,7 @@ window.addEventListener("unhandledrejection", function(ev){
   if (location.hostname === "findersfeast.klei.com") {
     if (window.__ffGlue) return;
     window.__ffGlue = true;
-` + string(qrJS) + "\n" + string(hudJS) + "\n" + string(engineJS) + `
+` + string(qrJS) + "\nwindow.qrcode = qrcode;\n" + string(hudJS) + "\n" + string(engineJS) + `
     try { window.hudHost.onReady(location.href); } catch(e){}
     setInterval(async function(){
       try {

@@ -237,8 +237,18 @@
           const q = window.qrcode(0, "M");
           q.addData(qrText);
           q.make();
-          qr.innerHTML = q.createImgTag(5, 4);
-        } catch (e) { qr.textContent = qrText; }
+          qr.innerHTML = q.createSvgTag(5, 4);
+          const svg = qr.querySelector("svg");
+          if (svg) {
+            svg.removeAttribute("width");
+            svg.removeAttribute("height");
+            svg.style.width = "100%";
+            svg.style.height = "100%";
+            svg.style.display = "block";
+          }
+        } catch (e) {
+          qr.textContent = "二维码生成失败：" + (e && e.message || e);
+        }
       } else if (qrDataUrl) {
         qr.innerHTML = '<img src="' + qrDataUrl + '" alt="pay">';
       } else if (qrText) {
