@@ -23,7 +23,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -35,6 +37,32 @@ import (
 var assets embed.FS
 
 const eventURL = "https://findersfeast.klei.com/"
+
+// 专属推广客户端占位符：服务端下载时把 REF-________ 替换成推广码 REF-XXXXXXXX。
+// 注意：保持 12 个字符不变（服务端按等长字节替换）。
+const embeddedRef = "REF-________"
+
+func promoRef() string {
+	if embeddedRef == "" || strings.Contains(embeddedRef, "_") {
+		return ""
+	}
+	return embeddedRef
+}
+
+func openURL(u string) {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", u)
+	case "darwin":
+		cmd = exec.Command("open", u)
+	default:
+		cmd = exec.Command("xdg-open", u)
+	}
+	if cmd != nil {
+		_ = cmd.Start()
+	}
+}
 
 /* ------------------------------------------------------------------ 配方包 */
 
@@ -312,6 +340,17 @@ func (h *Host) Login() {
 	}
 }
 
+// OpenPromo 打开推广网页（普通客户端打开推广申请页；专属客户端打开我的推广中心）。
+func (h *Host) OpenPromo() {
+	base := strings.TrimRight(h.base, "/")
+	u := base + "/promo"
+	if rc := promoRef(); rc != "" {
+		u = base + "/promo/me?code=" + url.QueryEscape(rc)
+	}
+	dbg("OpenPromo -> %s", u)
+	openURL(u)
+}
+
 func (h *Host) OnRiddle(key, status string) {
 	dbg("OnRiddle key=%s status=%s", key, status)
 	h.mu.Lock()
@@ -460,7 +499,11 @@ func (h *Host) askPay() {
 		QR      string `json:"qr"`
 		CodeURL string `json:"codeUrl"`
 	}
-	if raw, err := httpPostForm(base + "/api/pay/create?device=" + device); err == nil {
+	payURL := base + "/api/pay/create?device=" + device
+	if rc := promoRef(); rc != "" {
+		payURL += "&ref=" + url.QueryEscape(rc)
+	}
+	if raw, err := httpPostForm(payURL); err == nil {
 		_ = json.Unmarshal(raw, &resp)
 	}
 	if resp.Order == "" {
@@ -534,7 +577,11 @@ func (h *Host) Buy(plan string) {
 		CodeURL string `json:"codeUrl"`
 		Err     string `json:"error"`
 	}
-	if raw, err := httpPostForm(base + "/api/pay/create?device=" + device + "&plan=" + plan); err == nil {
+	payURL := base + "/api/pay/create?device=" + device + "&plan=" + plan
+	if rc := promoRef(); rc != "" {
+		payURL += "&ref=" + url.QueryEscape(rc)
+	}
+	if raw, err := httpPostForm(payURL); err == nil {
 		_ = json.Unmarshal(raw, &resp)
 	}
 	if resp.Order == "" {
@@ -721,12 +768,14 @@ func main() {
 	bind("__ffBuy", func(p string) { h.Buy(p) })
 	bind("__ffRedeem", func(c string) { h.Redeem(c) })
 	bind("__ffOnAutoEnd", func(s, m string) { h.OnAutoEnd(s, m) })
+	bind("__ffOpenPromo", func() { h.OpenPromo() })
 
 	// 每次页面加载都会执行：
 	// 1) 先挂 window.hudHost（页面 JS 只认这个对象）
 	// 2) 只有活动页才注入 HUD / 引擎
 	glue := `
 window.__ffWechat = "` + wechatURL + `";
+window.__ffPromo = "` + promoRef() + `";
 window.hudHost = {
   onReady:   function(u){ return window.__ffOnReady(u); },
   onHint:    function(k){ return window.__ffOnHint(k); },
@@ -738,7 +787,8 @@ window.hudHost = {
   login:     function(){ return window.__ffLogin(); },
   buy:       function(p){ return window.__ffBuy(p); },
   redeem:    function(c){ return window.__ffRedeem(c); },
-  onAutoEnd: function(s,m){ return window.__ffOnAutoEnd(s, m||""); }
+  onAutoEnd: function(s,m){ return window.__ffOnAutoEnd(s, m||""); },
+  openPromo: function(){ return window.__ffOpenPromo(); }
 };
 window.addEventListener("error", function(ev){
   try { window.hudHost.onError((ev.message || "error") + " @ " + (ev.filename || "") + ":" + (ev.lineno || 0)); } catch(e){}
@@ -779,7 +829,13 @@ window.addEventListener("unhandledrejection", function(ev){
 })();`
 	dbg("binding + init, showing landing...")
 	w.Init(glue)
-	w.SetHtml(strings.ReplaceAll(landingHTML, "__WECHAT__", wechatURL))
+	promoLine := "输入邮箱即可获取专属推广客户端；每成功推广并消费 1 单，自动奖励 <b>1.5 元</b>。"
+	if rc := promoRef(); rc != "" {
+		promoLine = "你的专属推广码：<b>" + rc + "</b> · 每成功推广并消费 1 单，自动奖励 <b>1.5 元</b>。"
+	}
+	landing := strings.ReplaceAll(landingHTML, "__WECHAT__", wechatURL)
+	landing = strings.ReplaceAll(landing, "__PROMO_LINE__", promoLine)
+	w.SetHtml(landing)
 	dbg("landing set, entering Run()")
 	go h.checkUpdate()
 	go func() {
@@ -823,6 +879,15 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
   p b{color:var(--fg)}
   .pkg{margin-top:10px;padding:10px 16px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:13px;color:var(--dim);max-width:640px}
   .pkg b{color:#7ee2a0}
+  .promo{margin-top:6px;padding:16px 20px;border-radius:14px;max-width:640px;text-align:left;
+    background:linear-gradient(135deg,rgba(240,180,41,.16),rgba(240,180,41,.05));border:1px solid rgba(240,180,41,.55);
+    box-shadow:0 8px 30px rgba(240,180,41,.10)}
+  .promo .pt{font-size:17px;font-weight:800;color:#ffd166;margin-bottom:4px}
+  .promo .pt b{color:#fff}
+  .promo .pd{font-size:13px;color:#c8d2dd;line-height:1.7}
+  .promo .pd b{color:#ffd166}
+  .promo .pb{margin-top:10px;padding:10px 18px;border:0;border-radius:10px;background:#f0b429;color:#1a1200;font-size:14px;font-weight:800;cursor:pointer}
+  .promo .pb:hover{filter:brightness(1.06)}
   .wxcard{position:fixed;right:18px;bottom:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;
     padding:10px;text-align:center;font-size:11px;color:var(--dim);line-height:1.5}
   .wxcard img{width:120px;height:auto;display:block;border-radius:8px;background:#fff;margin:0 0 6px}
@@ -832,8 +897,13 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
 <div class="wrap">
   <div class="logo">🦌</div>
   <h1>饥荒寻宝盛宴活动助手</h1>
-  <p>每天新题自动跟进 · <b>前 4 题免费</b> · 一次付费 <b>4.9 元</b> 永久解锁（含后续每天新题）</p>
+  <p>每天新题自动跟进 · <b>前 4 题免费</b> · 一次付费 <b>5.9 元</b> 永久解锁（含后续每天新题）</p>
   <div class="safe">🔒 <b>放心登录</b>：点下面按钮后会打开 <b>Klei 官方登录页</b>（accounts.klei.com），走 <b>Steam 官方授权</b>。<br>本软件看不到、也不会保存你的账号和密码。</div>
+  <div class="promo">
+    <div class="pt">💰 推广赚佣金 · 每成功消费 1 单自动获取 <b>1.5 元</b></div>
+    <div class="pd">__PROMO_LINE__ 好友通过你的专属客户端付费 <b>5.9 元</b> 永久解锁，佣金自动到账，可在推广中心查看明细并申请提现。</div>
+    <button class="pb" onclick="window.hudHost && window.hudHost.openPromo()">获取专属推广客户端 / 我的推广中心</button>
+  </div>
   <button class="btn" autofocus onclick="window.hudHost && window.hudHost.login()">使用 Steam 登录（打开官方页面）</button>
   <div class="hint">登录全程在 Klei / Steam 官方页面里完成，凭据不经过本软件</div>
   <div class="steps">

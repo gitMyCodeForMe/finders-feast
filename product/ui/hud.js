@@ -56,6 +56,10 @@
     background:rgba(63,185,80,.12);border-bottom:1px solid rgba(63,185,80,.35)}
   #ffhud .oss a{color:#7ee2a0;text-decoration:none;font-weight:600}
   #ffhud .oss a:hover{color:#4c8dff;text-decoration:underline}
+  #ffhud .promo{padding:7px 10px;font-size:12px;text-align:center;color:#ffd166;
+    background:rgba(240,180,41,.12);border-bottom:1px solid rgba(240,180,41,.35);line-height:1.5}
+  #ffhud .promo b{color:#fff}
+  #ffhud .promo a{color:#ffd166;text-decoration:underline;cursor:pointer}
   `;
 
   /* 开源地址：改这一处即可 */
@@ -67,9 +71,10 @@
     <div class="who" id="ff-who">未登录</div>
   </div>
   <div class="oss">✅ 软件已开源 · <a id="ff-repo" target="_blank" rel="noreferrer">GitHub</a> · 请放心使用</div>
+  <div class="promo" id="ff-promo">💰 推广赚佣金：每成功消费 1 单自动得 <b>1.5 元</b> · <a id="ff-promo-link">获取专属推广版</a></div>
   <div class="body"><div class="grid" id="ff-chips"></div></div>
   <div class="ft">
-    <div class="quota" id="ff-quota">前 4 题免费 · 4.9 元永久解锁</div>
+    <div class="quota" id="ff-quota">前 4 题免费 · 5.9 元永久解锁</div>
     <button class="go" id="ff-go" disabled>开始自动</button>
     <div class="st" id="ff-st">登录后自动加载进度</div>
     <div class="st" style="margin-top:-4px"><span id="ff-enterkey" style="color:#f0b429;cursor:pointer;text-decoration:underline">🎟 输入密钥</span> · <span id="ff-wx" style="color:#7ee2a0;cursor:pointer;text-decoration:underline">💬 联系作者微信</span></div>
@@ -106,7 +111,7 @@
     </div>
   </div>`;
 
-  const S = { loggedIn: false, user: "", quotaLeft: 4, items: [], running: false, status: "", plans: null, priceYuan: "4.9", unlocked: false, needPay: false };
+  const S = { loggedIn: false, user: "", quotaLeft: 4, items: [], running: false, status: "", plans: null, priceYuan: "5.9", unlocked: false, needPay: false };
 
   function mount() {
     const style = document.createElement("style");
@@ -121,6 +126,12 @@
     el.querySelector("#ff-paid").onclick = () => bridge("paid");
     const a = el.querySelector("#ff-repo");
     if (a) { a.href = REPO; a.textContent = REPO.replace(/^https?:\/\//, ""); }
+    const pbar = el.querySelector("#ff-promo");
+    if (pbar && window.__ffPromo) {
+      pbar.innerHTML = "💰 推广专属版 <b>" + esc(window.__ffPromo) + "</b> · 每成功消费 1 单自动得 <b>1.5 元</b> · <a id='ff-promo-link'>我的佣金</a>";
+    }
+    const plink = el.querySelector("#ff-promo-link");
+    if (plink) plink.onclick = () => bridge("openPromo");
     const wx = el.querySelector("#ff-wx");
     if (wx) wx.onclick = () => {
       const q = el.querySelector("#ff-wxqr");
