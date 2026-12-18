@@ -69,7 +69,7 @@
   <div class="oss">✅ 软件已开源 · <a id="ff-repo" target="_blank" rel="noreferrer">GitHub</a> · 请放心使用</div>
   <div class="body"><div class="grid" id="ff-chips"></div></div>
   <div class="ft">
-    <div class="quota" id="ff-quota">前 4 题免费 · 2.9 元包更新到活动结束</div>
+    <div class="quota" id="ff-quota">前 4 题免费 · 4.9 元永久解锁</div>
     <button class="go" id="ff-go" disabled>开始自动</button>
     <div class="st" id="ff-st">登录后自动加载进度</div>
     <div class="st" style="margin-top:-4px"><span id="ff-wx" style="color:#7ee2a0;cursor:pointer;text-decoration:underline">💬 联系作者微信</span></div>
@@ -106,7 +106,7 @@
     </div>
   </div>`;
 
-  const S = { loggedIn: false, user: "", quotaLeft: 4, items: [], running: false, status: "", plans: null };
+  const S = { loggedIn: false, user: "", quotaLeft: 4, items: [], running: false, status: "", plans: null, priceYuan: "4.9" };
 
   function mount() {
     const style = document.createElement("style");
@@ -172,8 +172,8 @@
     if (!root) return;
     root.querySelector("#ff-who").textContent = S.loggedIn ? S.user : "未登录";
     root.querySelector("#ff-quota").innerHTML = S.loggedIn
-      ? (S.quotaLeft > 0 ? "免费额度：<b>" + S.quotaLeft + "</b> 题 · 2.9 元包更新到活动结束" : "额度已用完 · 2.9 元解锁全部（包更新到活动结束）")
-      : "前 4 题免费 · 2.9 元包更新到活动结束";
+      ? (S.quotaLeft > 0 ? "免费额度：<b>" + S.quotaLeft + "</b> 题 · " + S.priceYuan + " 元永久解锁" : "额度已用完 · " + S.priceYuan + " 元解锁全部（永久）")
+      : "前 4 题免费 · " + S.priceYuan + " 元永久解锁";
     root.querySelector("#ff-chips").innerHTML = S.items.map((it) => {
       const cls = it.state === "done" ? "done" : it.state === "doing" ? "doing" : it.state === "locked" ? "locked" : "";
       return '<div class="chip ' + cls + '"><i class="dot"></i><span class="nm">' + esc(it.name) + "</span></div>";
@@ -202,6 +202,7 @@
     setStatus(t) { S.status = t || ""; render(); },
     setRunning(b) { S.running = !!b; render(); },
     setPlans(p) { S.plans = p; renderPlans(); },
+    setPrice(cents) { S.priceYuan = (cents / 100).toFixed(1).replace(/\.0$/, ""); render(); },
     showPlans() {
       const m = document.getElementById("ff-mask");
       if (!m) return;

@@ -320,7 +320,7 @@ func (h *Host) StartAuto() {
 	h.eval(`window.FF&&window.FF.solveOne()`)
 }
 
-// askPay：用完了额度 → 直接下单 2.9 元（支付成功 = 永久授权）。
+// askPay：用完了额度 → 直接下单（价格由服务端 /api/plans 返回，支付成功 = 永久授权）。
 func (h *Host) askPay() {
 	h.mu.Lock()
 	device, base := h.state.Device, h.base
@@ -642,6 +642,16 @@ window.addEventListener("unhandledrejection", function(ev){
 	w.SetHtml(strings.ReplaceAll(landingHTML, "__WECHAT__", wechatURL))
 	dbg("landing set, entering Run()")
 	go h.checkUpdate()
+	go func() {
+		if raw, err := httpGet(strings.TrimRight(h.base, "/") + "/api/plans"); err == nil {
+			var p struct {
+				Price int `json:"price"`
+			}
+			if json.Unmarshal(raw, &p) == nil && p.Price > 0 {
+				h.eval(fmt.Sprintf("window.hud&&window.hud.setPrice(%d)", p.Price))
+			}
+		}
+	}()
 	w.Run()
 	dbg("Run() returned")
 }
@@ -682,7 +692,7 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
 <div class="wrap">
   <div class="logo">🦌</div>
   <h1>饥荒寻宝盛宴活动助手</h1>
-  <p>每天新题自动跟进 · <b>前 4 题免费</b> · 一次付费 <b>2.9 元</b> 永久解锁（含后续每天新题）</p>
+  <p>每天新题自动跟进 · <b>前 4 题免费</b> · 一次付费 <b>4.9 元</b> 永久解锁（含后续每天新题）</p>
   <div class="safe">🔒 <b>放心登录</b>：点下面按钮后会打开 <b>Klei 官方登录页</b>（accounts.klei.com），走 <b>Steam 官方授权</b>。<br>本软件看不到、也不会保存你的账号和密码。</div>
   <button class="btn" autofocus onclick="window.hudHost && window.hudHost.login()">使用 Steam 登录（打开官方页面）</button>
   <div class="hint">登录全程在 Klei / Steam 官方页面里完成，凭据不经过本软件</div>

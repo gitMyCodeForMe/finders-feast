@@ -26,7 +26,7 @@ import (
 )
 
 // 每次发版改这里（并同步更新服务端的 version.json）
-const appVersion = "1.0.5"
+const appVersion = "1.0.6"
 
 type versionInfo struct {
 	Version string `json:"version"`
