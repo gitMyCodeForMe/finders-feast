@@ -165,8 +165,9 @@ type Host struct {
 	order string // 当前待支付订单
 	quota int
 	url   string
-	hint  string
-	busy  bool
+	hint    string
+	busy    bool
+	autoing bool
 }
 
 // freeStatus 根据当前题目 hint 判断免费额度：
@@ -332,7 +333,10 @@ func (h *Host) OnRiddle(key, status string) {
 	}
 	st.Used++
 	h.state = st
-	h.busy = false
+	autoing := h.autoing
+	if !autoing {
+		h.busy = false
+	}
 	p, hint := h.pack, h.hint
 	h.mu.Unlock()
 
@@ -342,13 +346,29 @@ func (h *Host) OnRiddle(key, status string) {
 		name = p.recipeName(key)
 	}
 	h.eval(fmt.Sprintf("window.hud&&window.hud.markDone(%q)", name))
-	h.eval(`window.hud&&window.hud.setRunning(false)`)
+	if !autoing {
+		h.eval(`window.hud&&window.hud.setRunning(false)`)
+	}
 	if status != "done" {
 		h.eval(fmt.Sprintf("window.hud&&window.hud.setStatus(%q)", "这一题没做成功，可再点一次"))
 	} else {
 		h.eval(fmt.Sprintf("window.hud&&window.hud.setStatus(%q)", "✅ "+name+" 已完成"))
 	}
 	_ = hint
+	h.pushChips()
+}
+
+// OnAutoEnd 是「开始自动」整轮结束回调：解除 busy/执行中状态并显示结果。
+func (h *Host) OnAutoEnd(status, msg string) {
+	dbg("OnAutoEnd status=%s msg=%s", status, msg)
+	h.mu.Lock()
+	h.busy = false
+	h.autoing = false
+	h.mu.Unlock()
+	h.eval(`window.hud&&window.hud.setRunning(false)`)
+	if msg != "" {
+		h.eval(fmt.Sprintf("window.hud&&window.hud.setStatus(%q)", msg))
+	}
 	h.pushChips()
 }
 
@@ -417,9 +437,14 @@ func (h *Host) StartAuto() {
 	}
 	pb, _ := json.Marshal(p)
 
+	h.mu.Lock()
+	h.busy = true
+	h.autoing = true
+	h.mu.Unlock()
 	h.eval(`window.hud&&window.hud.setRunning(true)`)
+	h.eval(`window.hud&&window.hud.setStatus("自动执行中…")`)
 	h.eval(fmt.Sprintf("window.FF&&window.FF.load(%s)", string(pb)))
-	h.eval(`window.FF&&window.FF.solveOne()`)
+	h.eval(`window.FF&&window.FF.solveAll()`)
 }
 
 // askPay：用完了额度 → 直接下单（价格由服务端 /api/plans 返回，支付成功 = 永久授权）。
@@ -695,6 +720,7 @@ func main() {
 	bind("__ffOnError", func(m string) { h.OnError(m) })
 	bind("__ffBuy", func(p string) { h.Buy(p) })
 	bind("__ffRedeem", func(c string) { h.Redeem(c) })
+	bind("__ffOnAutoEnd", func(s, m string) { h.OnAutoEnd(s, m) })
 
 	// 每次页面加载都会执行：
 	// 1) 先挂 window.hudHost（页面 JS 只认这个对象）
@@ -711,7 +737,8 @@ window.hudHost = {
   paid:      function(){ return window.__ffPaid(); },
   login:     function(){ return window.__ffLogin(); },
   buy:       function(p){ return window.__ffBuy(p); },
-  redeem:    function(c){ return window.__ffRedeem(c); }
+  redeem:    function(c){ return window.__ffRedeem(c); },
+  onAutoEnd: function(s,m){ return window.__ffOnAutoEnd(s, m||""); }
 };
 window.addEventListener("error", function(ev){
   try { window.hudHost.onError((ev.message || "error") + " @ " + (ev.filename || "") + ":" + (ev.lineno || 0)); } catch(e){}

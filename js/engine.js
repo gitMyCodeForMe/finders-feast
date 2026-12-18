@@ -378,6 +378,40 @@
     load: (pack) => { S.pack = pack; out(`配方包已载入：${Object.keys(pack.recipes || {}).length} 条`); return pack; },
     status: inspect,
     start: main,
+    /** 开始自动：把当前所有可做的题连续做完，全部完成后再停 */
+    solveAll: async () => {
+      let solved = 0;
+      let reason = "";
+      try {
+        for (let i = 0; i < 32 && !S.abort; i++) {
+          const info = await inspect();
+          if (!info.key) { reason = "没有更多题目"; break; }
+          if (!info.known) { reason = "未收录题目：" + info.key; break; }
+          const k = info.key;
+          out(`▶ ${k} — ${info.name || ""}`);
+          const r = await solve(k);
+          if (!r.ok) {
+            try { window.hudHost && window.hudHost.onRiddle && window.hudHost.onRiddle(k, "fail"); } catch (e) {}
+            reason = "这一题没做成功，可再点一次";
+            break;
+          }
+          try { window.hudHost && window.hudHost.onRiddle && window.hudHost.onRiddle(k, "done"); } catch (e) {}
+          solved++;
+          await advance();
+          const nh = hintOf(await getState());
+          if (!nh) { reason = "今日全部完成"; break; }
+          if (nh === k) { reason = "这题已完成，暂时没有下一题"; break; }
+        }
+      } catch (e) {
+        warn("出错：" + (e && e.message));
+        reason = "执行出错：" + (e && e.message || e);
+        try { window.hudHost && window.hudHost.onAutoEnd && window.hudHost.onAutoEnd("fail", reason); } catch (e2) {}
+        return { ok: false, solved: solved, reason: reason };
+      }
+      out(`🏁 自动结束：${reason}（完成 ${solved} 题）`);
+      try { window.hudHost && window.hudHost.onAutoEnd && window.hudHost.onAutoEnd(solved > 0 ? "done" : "idle", reason); } catch (e) {}
+      return { ok: true, solved: solved, reason: reason };
+    },
     stop: () => { S.abort = true; out("收到停止"); },
     state: getState,
     hint: async () => hintOf(await getState()),
