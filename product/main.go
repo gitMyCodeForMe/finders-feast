@@ -38,15 +38,26 @@ const eventURL = "https://findersfeast.klei.com/"
 
 /* ------------------------------------------------------------------ 配方包 */
 
-type Recipe struct {
-	Name string `json:"name"`
+type Pack struct {
+	Schema  int                        `json:"schema"`
+	Updated string                     `json:"updated"`
+	Order   []string                   `json:"order"`
+	Recipes map[string]json.RawMessage `json:"recipes"` // 必须原样保留，注入给 JS 引擎执行
 }
 
-type Pack struct {
-	Schema  int               `json:"schema"`
-	Updated string            `json:"updated"`
-	Order   []string          `json:"order"`
-	Recipes map[string]Recipe `json:"recipes"`
+// recipeName 从配方 JSON 里取显示名（读不到就退回 key）。
+func (p *Pack) recipeName(k string) string {
+	if p != nil {
+		if raw, ok := p.Recipes[k]; ok {
+			var r struct {
+				Name string `json:"name"`
+			}
+			if json.Unmarshal(raw, &r) == nil && r.Name != "" {
+				return r.Name
+			}
+		}
+	}
+	return k
 }
 
 func loadPack(src string) (*Pack, error) { return fetchPack(src, "", "") }
@@ -229,18 +240,24 @@ func (h *Host) pushChips() {
 		Name  string `json:"name"`
 		State string `json:"state"`
 	}
+	solved := map[string]bool{}
+	for _, k := range st.Solved {
+		solved[k] = true
+	}
 	var chips []chip
 	seenCurrent := hint == ""
 	for _, k := range p.Order {
-		name := k
-		if r, ok := p.Recipes[k]; ok && r.Name != "" {
-			name = r.Name
-		}
+		name := p.recipeName(k)
 		state := ""
 		if hint == "" {
 			/* 还没读到 HintKey：谁也不算完成，别乱标绿 */
 		} else if k == hint {
-			state, seenCurrent = "doing", true
+			if solved[k] {
+				state = "done" // 今天这题已领完（HintKey 可能要到明天才变）
+			} else {
+				state = "doing"
+			}
+			seenCurrent = true
 		} else if !seenCurrent {
 			state = "done"
 		} else if !st.Paid && exhausted {
@@ -298,7 +315,7 @@ func (h *Host) OnRiddle(key, status string) {
 	dbg("OnRiddle key=%s status=%s", key, status)
 	h.mu.Lock()
 	st := h.state
-	if status == "done" && !st.Paid {
+	if status == "done" {
 		dup := false
 		for _, k := range st.Solved {
 			if k == key {
@@ -309,7 +326,7 @@ func (h *Host) OnRiddle(key, status string) {
 		if !dup {
 			st.Solved = append(st.Solved, key)
 		}
-		if st.Free > 0 {
+		if !st.Paid && st.Free > 0 {
 			st.Free--
 		}
 	}
@@ -322,14 +339,14 @@ func (h *Host) OnRiddle(key, status string) {
 	st.save()
 	name := key
 	if p != nil {
-		if r, ok := p.Recipes[key]; ok && r.Name != "" {
-			name = r.Name
-		}
+		name = p.recipeName(key)
 	}
 	h.eval(fmt.Sprintf("window.hud&&window.hud.markDone(%q)", name))
 	h.eval(`window.hud&&window.hud.setRunning(false)`)
 	if status != "done" {
 		h.eval(fmt.Sprintf("window.hud&&window.hud.setStatus(%q)", "这一题没做成功，可再点一次"))
+	} else {
+		h.eval(fmt.Sprintf("window.hud&&window.hud.setStatus(%q)", "✅ "+name+" 已完成"))
 	}
 	_ = hint
 	h.pushChips()
@@ -388,6 +405,12 @@ func (h *Host) StartAuto() {
 	if hint == "" {
 		h.eval(`window.hud&&window.hud.setStatus("还没读到题目，稍等")`)
 		return
+	}
+	for _, k := range st.Solved {
+		if k == hint {
+			h.eval(`window.hud&&window.hud.setStatus("这题今天已完成，明天再来")`)
+			return
+		}
 	}
 	if p == nil {
 		return
@@ -555,13 +578,22 @@ func (h *Host) unlock(license string) {
 	h.mu.Unlock()
 	st.save()
 
-	if p, err := fetchPack(base, license, st.Device); err == nil {
+	p, perr := fetchPack(strings.TrimRight(base, "/")+"/pack", license, st.Device)
+	if perr == nil {
 		h.mu.Lock()
 		h.pack = p
 		h.mu.Unlock()
+		dbg("unlock pack ok recipes=%d", len(p.Recipes))
+	} else {
+		dbg("unlock pack fail: %v", perr)
+		h.reportError("unlock-pack", perr.Error())
 	}
 	h.eval(`window.hud&&window.hud.closePay()`)
 	h.pushChips()
+	if perr != nil {
+		h.eval(`window.hud&&window.hud.setStatus("解锁成功，但配方包加载失败，请重启软件")`)
+		return
+	}
 	h.eval(`window.hud&&window.hud.setStatus("已解锁，可以继续了")`)
 }
 

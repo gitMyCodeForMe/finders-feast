@@ -83,7 +83,7 @@
 
   /* ---------------------------------------------------------------- 读状态 */
   const shortArt = (fn) => String(fn || "").split("/").pop().slice(0, 8);
-  const pick = (list, arts) => list.filter((e) => arts.includes(shortArt(e.Filename)));
+  const pick = (list, arts) => Array.isArray(arts) ? list.filter((e) => arts.includes(shortArt(e.Filename))) : [];
   const hintOf = (st) => (/"HintKey":"([^"]+)"/.exec(st.JS || "") || [])[1] || null;
   const arrowOn = (st) => /"RightArrow":\{"Shown":true,\s*"Enabled":true/.test(st.JS || "");
 
@@ -270,7 +270,7 @@
       name: r ? r.name : null,
       known: !!r,
       arrow: arrowOn(st),
-      remain: r ? pick(st.DynamicElements, r.arts).length : null,
+      remain: r && Array.isArray(r.arts) ? pick(st.DynamicElements, r.arts).length : null,
       poem: ((st.JS.match(/"HintText":"([^"]*)"/) || [])[1] || "").replace(/\\n/g, " "),
     };
     console.log(`%c[FF] 📍 ${key} — ${info.name || "(未收录)"} · 剩 ${info.remain} · 箭头 ${info.arrow ? "亮" : "灭"}\n    ${info.poem}`, "color:#1565c0;font-weight:700");
@@ -313,13 +313,20 @@
     start: main,
     /** 只做当前这一题（HUD 用：一题一题来，方便标签逐个变绿） */
     solveOne: async (key) => {
-      const info = await inspect();
-      const k = key || info.key;
-      if (!k) return { ok: false, reason: "no-hint" };
-      const r = await solve(k);
-      if (r.ok) { await advance(); }
-      try { window.hudHost && window.hudHost.onRiddle && window.hudHost.onRiddle(k, r.ok ? "done" : "fail"); } catch (e) {}
-      return r;
+      let k = key || "";
+      try {
+        const info = await inspect();
+        k = key || info.key;
+        if (!k) return { ok: false, reason: "no-hint" };
+        const r = await solve(k);
+        if (r.ok) { await advance(); }
+        try { window.hudHost && window.hudHost.onRiddle && window.hudHost.onRiddle(k, r.ok ? "done" : "fail"); } catch (e) {}
+        return r;
+      } catch (e) {
+        warn("出错：" + (e && e.message));
+        try { window.hudHost && window.hudHost.onRiddle && window.hudHost.onRiddle(k || "unknown", "fail"); } catch (e2) {}
+        return { ok: false, reason: "error" };
+      }
     },
     stop: () => { S.abort = true; out("收到停止"); },
     state: getState,
