@@ -106,11 +106,12 @@ func httpPostForm(u string) ([]byte, error) {
 /* ------------------------------------------------------------------ 额度 */
 
 type quotaState struct {
-	Free    int    `json:"free"`
-	Paid    bool   `json:"paid"`
-	Used    int    `json:"used"`
-	License string `json:"license"`
-	Device  string `json:"device"`
+	Free    int      `json:"free"`
+	Paid    bool     `json:"paid"`
+	Used    int      `json:"used"`
+	License string   `json:"license"`
+	Device  string   `json:"device"`
+	Solved  []string `json:"solved,omitempty"` // 本机完成过的题（用于判断免费额度进度）
 }
 
 func statePath() string {
@@ -157,9 +158,69 @@ type Host struct {
 	busy  bool
 }
 
+// freeStatus 根据当前题目 hint 判断免费额度：
+//
+//	hint 在免费包里 -> 按顺序数 hint 之后还没做过的免费题（含本地已做的）
+//	hint 不在免费包里 -> 已经越过前 N 题，免费额度用完
+//	hint 为空（还没读到题目）-> 退回本地计数
+//
+// 返回 remaining=剩余免费题数，exhausted=是否必须解锁。
+func freeStatus(p *Pack, hint string, st quotaState) (remaining int, exhausted bool) {
+	if st.Paid {
+		return 999, false
+	}
+	if p == nil {
+		if st.Free <= 0 {
+			return 0, true
+		}
+		return st.Free, false
+	}
+	if hint == "" {
+		if st.Free <= 0 {
+			return 0, true
+		}
+		return st.Free, false
+	}
+	idx := -1
+	for i, k := range p.Order {
+		if k == hint {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return 0, true // 当前题已超出免费配方包
+	}
+	solved := map[string]bool{}
+	for _, k := range st.Solved {
+		solved[k] = true
+	}
+	for _, k := range p.Order[idx:] {
+		if !solved[k] {
+			remaining++
+		}
+	}
+	if remaining <= 0 {
+		return 0, true
+	}
+	return remaining, false
+}
+
 func (h *Host) pushChips() {
 	h.mu.Lock()
 	p, hint, st := h.pack, h.hint, h.state
+	remaining, exhausted := freeStatus(p, hint, st)
+	if p != nil {
+		if !st.Paid {
+			if newFree := remaining; newFree != st.Free || (exhausted && st.Free != 0) {
+				st.Free = newFree
+				h.state = st
+				h.mu.Unlock()
+				st.save()
+				h.mu.Lock()
+			}
+		}
+	}
 	h.mu.Unlock()
 	if p == nil {
 		return
@@ -182,15 +243,20 @@ func (h *Host) pushChips() {
 			state, seenCurrent = "doing", true
 		} else if !seenCurrent {
 			state = "done"
-		} else if !st.Paid && st.Free <= 0 {
+		} else if !st.Paid && exhausted {
 			state = "locked"
 		}
 		chips = append(chips, chip{Name: name, State: state})
 	}
 	b, _ := json.Marshal(chips)
 	h.eval(fmt.Sprintf("window.hud&&window.hud.setItems(%s)", string(b)))
-	h.eval(fmt.Sprintf("window.hud&&window.hud.setQuota(%d)", maxInt(st.Free, 0)))
+	h.eval(fmt.Sprintf("window.hud&&window.hud.setQuota(%d)", remaining))
+	h.eval(fmt.Sprintf("window.hud&&window.hud.setPaid(%v)", st.Paid))
+	h.eval(fmt.Sprintf("window.hud&&window.hud.setNeedPay(%v)", exhausted && !st.Paid))
 	h.eval(`window.hud&&window.hud.setLogin("已登录")`)
+	if exhausted && !st.Paid {
+		h.eval(`window.hud&&window.hud.setStatus("免费额度已用完，点击解锁后继续")`)
+	}
 }
 
 func (h *Host) eval(js string) {
@@ -232,8 +298,20 @@ func (h *Host) OnRiddle(key, status string) {
 	dbg("OnRiddle key=%s status=%s", key, status)
 	h.mu.Lock()
 	st := h.state
-	if !st.Paid && st.Free > 0 {
-		st.Free--
+	if status == "done" && !st.Paid {
+		dup := false
+		for _, k := range st.Solved {
+			if k == key {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			st.Solved = append(st.Solved, key)
+		}
+		if st.Free > 0 {
+			st.Free--
+		}
 	}
 	st.Used++
 	h.state = st
@@ -297,19 +375,20 @@ func (h *Host) StartAuto() {
 	st, hint := h.state, h.hint
 	h.mu.Unlock()
 
-	if !st.Paid && st.Free <= 0 {
-		h.askPay()
-		return
+	h.mu.Lock()
+	p := h.pack
+	h.mu.Unlock()
+	if !st.Paid {
+		remaining, exhausted := freeStatus(p, hint, st)
+		if exhausted || remaining <= 0 {
+			h.askPay()
+			return
+		}
 	}
 	if hint == "" {
 		h.eval(`window.hud&&window.hud.setStatus("还没读到题目，稍等")`)
 		return
 	}
-
-	h.mu.Lock()
-	h.busy = true
-	p := h.pack
-	h.mu.Unlock()
 	if p == nil {
 		return
 	}
@@ -480,8 +559,8 @@ func (h *Host) unlock(license string) {
 		h.mu.Unlock()
 	}
 	h.eval(`window.hud&&window.hud.closePay()`)
-	h.eval(`window.hud&&window.hud.setStatus("已解锁，可以继续了")`)
 	h.pushChips()
+	h.eval(`window.hud&&window.hud.setStatus("已解锁，可以继续了")`)
 }
 
 // Paid 是 HUD 上「我已完成支付」：立即查一次，避免等轮询。

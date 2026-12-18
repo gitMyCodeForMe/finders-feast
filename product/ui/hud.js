@@ -106,7 +106,7 @@
     </div>
   </div>`;
 
-  const S = { loggedIn: false, user: "", quotaLeft: 4, items: [], running: false, status: "", plans: null, priceYuan: "4.9" };
+  const S = { loggedIn: false, user: "", quotaLeft: 4, items: [], running: false, status: "", plans: null, priceYuan: "4.9", unlocked: false, needPay: false };
 
   function mount() {
     const style = document.createElement("style");
@@ -173,22 +173,26 @@
     const root = document.getElementById("ffhud");
     if (!root) return;
     root.querySelector("#ff-who").textContent = S.loggedIn ? S.user : "未登录";
-    root.querySelector("#ff-quota").innerHTML = S.loggedIn
-      ? (S.quotaLeft > 0 ? "免费额度：<b>" + S.quotaLeft + "</b> 题 · " + S.priceYuan + " 元永久解锁" : "额度已用完 · " + S.priceYuan + " 元解锁全部（永久）")
-      : "前 4 题免费 · " + S.priceYuan + " 元永久解锁";
+    root.querySelector("#ff-quota").innerHTML = S.unlocked
+      ? "已解锁永久版 · 含后续每天新题"
+      : (S.loggedIn
+        ? (S.quotaLeft > 0 ? "免费额度：<b>" + S.quotaLeft + "</b> 题 · " + S.priceYuan + " 元永久解锁" : "额度已用完 · " + S.priceYuan + " 元解锁全部（永久）")
+        : "前 4 题免费 · " + S.priceYuan + " 元永久解锁");
     root.querySelector("#ff-chips").innerHTML = S.items.map((it) => {
       const cls = it.state === "done" ? "done" : it.state === "doing" ? "doing" : it.state === "locked" ? "locked" : "";
       return '<div class="chip ' + cls + '"><i class="dot"></i><span class="nm">' + esc(it.name) + "</span></div>";
     }).join("");
     const go = root.querySelector("#ff-go");
     go.disabled = !S.loggedIn || S.running || S.items.length === 0;
-    go.textContent = S.running ? "执行中…" : "开始自动";
+    go.textContent = S.running ? "执行中…" : (S.needPay ? "解锁全部（" + S.priceYuan + " 元）" : "开始自动");
     root.querySelector("#ff-st").textContent = S.status || (S.loggedIn ? "" : "登录后自动加载进度");
   }
 
   window.hud = {
     setLogin(user) { S.loggedIn = true; S.user = user || "已登录"; render(); },
     setQuota(n) { S.quotaLeft = n; render(); },
+    setPaid(b) { S.unlocked = !!b; if (b) S.needPay = false; render(); },
+    setNeedPay(b) { S.needPay = !!b; render(); },
     setItems(items) { S.items = items || []; render(); },
     setCurrent(name) {
       S.items.forEach((x) => { if (x.state === "doing") x.state = ""; });
