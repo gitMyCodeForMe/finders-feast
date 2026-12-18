@@ -266,9 +266,35 @@
     return true;
   }
 
+  async function solveSteps(key, r) {
+    S.active = key;
+    out(`▶ ${key} — ${r.name || ""}`);
+    for (const step of r.steps || []) {
+      if (S.abort) break;
+      let st = await getState();
+      if (Array.isArray(step.skipIf) && step.skipIf.length && pick(st.DynamicElements, step.skipIf).length) {
+        out(`  跳过：${step.label || step.mode}`);
+        continue;
+      }
+      const targets = pick(st.DynamicElements, step.arts);
+      if (!targets.length) {
+        out(`  未出现/已完成：${step.label || (step.arts || []).join(",")}`);
+        continue;
+      }
+      const sub = Object.assign({}, r, step);
+      out(`  ▶ ${step.label || step.mode}（${targets.length} 个）`);
+      if (sub.mode === "uncover") await MODES.uncover(st, sub, targets);
+      else if (sub.mode === "consume") await MODES.consume(st, sub, targets);
+      else await MODES.click(st, sub, targets);
+    }
+    S.active = null;
+    return { ok: true, reason: "steps" };
+  }
+
   async function solve(key) {
     const r = S.pack && S.pack.recipes && S.pack.recipes[key];
     if (!r) { warn(`配方包里没有 ${key}`); return { ok: false, reason: "no-recipe" }; }
+    if (r.mode === "steps") return solveSteps(key, r);
     const fn = MODES[r.mode];
     if (!fn) { warn(`未知 mode: ${r.mode}`); return { ok: false, reason: "bad-mode" }; }
     S.active = key;
