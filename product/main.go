@@ -352,7 +352,7 @@ func (h *Host) OnRiddle(key, status string) {
 	h.pushChips()
 }
 
-func (h *Host) OnLog(msg string) { /* 留给控制台/后续日志面板 */ }
+func (h *Host) OnLog(msg string) { dbg("FF: %s", msg) }
 
 // OnError 是页面 JS 报错（window.onerror / unhandledrejection）回调。
 func (h *Host) OnError(msg string) { h.reportError("js", msg) }
