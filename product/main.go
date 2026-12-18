@@ -701,7 +701,7 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
     <div class="step"><b>2</b>回到活动页后点「开始自动」</div>
     <div class="step"><b>3</b>标签逐个变绿</div>
   </div>
-  <div class="pkg">📦 <b>配方包持续更新</b>：活动每天出新题，出题即同步；一次付费<b>永久有效</b>。已有密钥（CDKey）？可在活动页右上角「输入密钥」兑换</div>
+  <div class="pkg">📦 <b>配方包持续更新</b>：活动每天出新题，出题即同步；一次付费<b>永久有效</b>。已有密钥（CDKey）？可在活动面板点「输入密钥」兑换</div>
 </div>
 <div class="wxcard">
   <img src="__WECHAT__" alt="wechat">

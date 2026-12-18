@@ -72,7 +72,7 @@
     <div class="quota" id="ff-quota">前 4 题免费 · 4.9 元永久解锁</div>
     <button class="go" id="ff-go" disabled>开始自动</button>
     <div class="st" id="ff-st">登录后自动加载进度</div>
-    <div class="st" style="margin-top:-4px"><span id="ff-wx" style="color:#7ee2a0;cursor:pointer;text-decoration:underline">💬 联系作者微信</span></div>
+    <div class="st" style="margin-top:-4px"><span id="ff-enterkey" style="color:#f0b429;cursor:pointer;text-decoration:underline">🎟 输入密钥</span> · <span id="ff-wx" style="color:#7ee2a0;cursor:pointer;text-decoration:underline">💬 联系作者微信</span></div>
   </div>
   <div class="mask" id="ff-mask">
     <div class="pay">
@@ -134,6 +134,8 @@
     if (wxc) wxc.onclick = () => el.querySelector("#ff-wxmask").classList.remove("on");
     const hk = el.querySelector("#ff-havekey");
     if (hk) hk.onclick = () => window.hud.openKey();
+    const ek = el.querySelector("#ff-enterkey");
+    if (ek) ek.onclick = () => window.hud.openKey();
     const kc = el.querySelector("#ff-keyclose");
     if (kc) kc.onclick = () => window.hud.closeKey();
     const ko = el.querySelector("#ff-keyok");
