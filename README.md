@@ -5,10 +5,12 @@
 
 
 - 最新版（Windows）：[Releases](https://github.com/gitMyCodeForMe/finders-feast/releases)
-- 直接下载：[FinderFeast-v1.1.4-win64.exe](https://github.com/gitMyCodeForMe/finders-feast/releases/download/v1.1.4/FinderFeast-v1.1.4-win64.exe)
+- 直接下载：[FinderFeast-v1.1.7-win64.exe](https://github.com/gitMyCodeForMe/finders-feast/releases/download/v1.1.7/FinderFeast-v1.1.7-win64.exe)
 
 
 > 代码已开源：[github.com/gitMyCodeForMe/finders-feast](https://github.com/gitMyCodeForMe/finders-feast)
+>
+> Windows 代码签名：**SignPath Foundation**（免费开源签名）。申请与配置见 [SIGNPATH.md](SIGNPATH.md)。
 >
 > 完整配方包（JSON）为付费内容，**不在本仓库内**。
 

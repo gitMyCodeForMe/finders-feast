@@ -1,0 +1,71 @@
+name: Build Windows client (signed via SignPath Foundation)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build-and-sign:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache-dependency-path: product/go.sum
+
+      - name: Install zig 0.13.0
+        run: |
+          curl -fsSL https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz -o zig.tar.xz
+          tar -xf zig.tar.xz
+          echo "$PWD/zig-linux-x86_64-0.13.0" >> "$GITHUB_PATH"
+
+      - name: Build Windows exe (CGO cross-compile)
+        run: |
+          mkdir -p dist
+          cd product
+          CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
+            CC="zig cc -target x86_64-windows-gnu" \
+            CXX="zig c++ -target x86_64-windows-gnu" \
+            go build -ldflags "-s -w -extldflags=-Wl,--subsystem,windows" \
+            -o ../dist/FinderFeast.exe .
+          ls -lh ../dist/FinderFeast.exe
+          sha256sum ../dist/FinderFeast.exe
+
+      - name: Upload unsigned artifact
+        id: upload-unsigned-artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FinderFeast-unsigned
+          path: dist/FinderFeast.exe
+
+      - name: Submit SignPath signing request
+        id: signpath
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'finder-feast-exe' }}
+          github-artifact-id: ${{ steps.upload-unsigned-artifact.outputs.artifact-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          wait-for-completion: true
+          output-artifact-directory: ${{ github.workspace }}/signed
+
+      - name: Upload signed artifact
+        if: ${{ steps.signpath.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: FinderFeast-signed
+          path: ${{ github.workspace }}/signed
