@@ -7,8 +7,9 @@
 - 官网 / 下载页：https://zhforweb.work/ff/home
 - 推广赚佣金：https://zhforweb.work/ff/promo （每成功推广并消费 1 单自动奖励 1.5 元）
 - 最新版（Windows）：[Releases](https://github.com/gitMyCodeForMe/finders-feast/releases)
-- 直接下载：[FinderFeast-v1.1.7-win64.exe](https://github.com/gitMyCodeForMe/finders-feast/releases/download/v1.1.7/FinderFeast-v1.1.7-win64.exe)
+- 直接下载：[FinderFeast-v1.1.8-win64.exe](https://github.com/gitMyCodeForMe/finders-feast/releases/download/v1.1.8/FinderFeast-v1.1.8-win64.exe)
 - 官网直链：https://zhforweb.work/ff/download/FinderFeast.exe
+- 活动奖励：寻宝盛宴 31 个皮肤极速领（首页展示部分奖励预览）
 
 
 > 代码已开源：[github.com/gitMyCodeForMe/finders-feast](https://github.com/gitMyCodeForMe/finders-feast)

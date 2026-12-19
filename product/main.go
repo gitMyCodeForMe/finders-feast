@@ -33,7 +33,7 @@ import (
 	webview "github.com/webview/webview_go"
 )
 
-//go:embed ui/hud.js ui/engine.js ui/qrcode.js ui/wechat.jpg
+//go:embed ui/hud.js ui/engine.js ui/qrcode.js ui/wechat.jpg ui/skins/*.png
 var assets embed.FS
 
 const eventURL = "https://findersfeast.klei.com/"
@@ -740,6 +740,23 @@ func main() {
 	qrJS, _ := assets.ReadFile("ui/qrcode.js")
 	wechatJPG, _ := assets.ReadFile("ui/wechat.jpg")
 	wechatURL := "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(wechatJPG)
+	skinList := []struct{ file, label string }{
+		{"pepperminted-axe.png", "Pepperminted Axe"},
+		{"pepperminted-pickaxe.png", "Pepperminted Pickaxe"},
+		{"pepperminted-pitchfork.png", "Pepperminted Pitchfork"},
+		{"pepperminted-garden-hoe.png", "Pepperminted Garden Hoe"},
+		{"festive-fireplace.png", "Festive Fireplace"},
+		{"holiday-punch-table.png", "Holiday Punch Table"},
+		{"gingerbread-gramophone.png", "Gingerbread Gramophone"},
+		{"festive-fluff-cat-cap.png", "Festive Fluff Cat Cap"},
+	}
+	var skinHTML strings.Builder
+	for _, sk := range skinList {
+		if b, err := assets.ReadFile("ui/skins/" + sk.file); err == nil && len(b) > 0 {
+			fmt.Fprintf(&skinHTML, `<div class="skincard"><img src="data:image/png;base64,%s" alt="%s"><div>%s</div></div>`,
+				base64.StdEncoding.EncodeToString(b), sk.label, sk.label)
+		}
+	}
 	dbg("assets hud=%d engine=%d qr=%d wechat=%d", len(hudJS), len(engineJS), len(qrJS), len(wechatJPG))
 
 	dbg("creating webview...")
@@ -835,6 +852,7 @@ window.addEventListener("unhandledrejection", function(ev){
 	}
 	landing := strings.ReplaceAll(landingHTML, "__WECHAT__", wechatURL)
 	landing = strings.ReplaceAll(landing, "__PROMO_LINE__", promoLine)
+	landing = strings.ReplaceAll(landing, "__SKINS__", skinHTML.String())
 	w.SetHtml(landing)
 	dbg("landing set, entering Run()")
 	go h.checkUpdate()
@@ -856,37 +874,44 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
 <style>
   :root{--bg:#0f1319;--card:#1b212a;--line:#2a323d;--fg:#e8eef5;--dim:#8b98a6;--blue:#4c8dff}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:radial-gradient(1200px 600px at 50% 0%,#223247,transparent),var(--bg);color:var(--fg);
-    font:15px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-user-select:none;user-select:none}
-  .wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
-  .logo{font-size:58px;line-height:1}
-  h1{margin:0;font-size:34px;letter-spacing:.02em}
-  p{margin:0;color:var(--dim);font-size:16px;max-width:560px}
+  html,body{margin:0;min-height:100%;background:radial-gradient(1200px 600px at 50% 0%,#223247,transparent),var(--bg);color:var(--fg);
+    font:14px/1.55 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-user-select:none;user-select:none}
+  body{overflow-y:auto}
+  .wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:56px 20px 18px;text-align:center}
+  .logo{font-size:38px;line-height:1}
+  h1{margin:0;font-size:30px;letter-spacing:.02em}
+  p{margin:0;color:var(--dim);font-size:14px;max-width:600px}
   .safe{margin-top:2px;background:rgba(63,185,80,.10);border:1px solid rgba(63,185,80,.45);border-radius:12px;
-    padding:12px 18px;font-size:15px;color:#c8e6cf;max-width:600px;text-align:left;line-height:1.7}
+    padding:9px 14px;font-size:13px;color:#c8e6cf;max-width:640px;text-align:left;line-height:1.6}
   .safe b{color:#7ee2a0}
-  .btn{margin-top:12px;padding:18px 64px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-size:21px;font-weight:700;cursor:pointer;
+  .btn{margin-top:4px;padding:15px 52px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-size:20px;font-weight:700;cursor:pointer;
     box-shadow:0 10px 36px rgba(76,141,255,.4);letter-spacing:.02em}
   .btn:hover{filter:brightness(1.08)}
-  .hint{margin-top:2px;font-size:14px;color:#6c7a89}
-  .steps{display:flex;gap:12px;margin-top:10px;flex-wrap:wrap;justify-content:center}
-  .step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:13px;color:var(--dim)}
+  .hint{margin-top:0;font-size:12px;color:#6c7a89}
+  .steps{display:flex;gap:10px;margin-top:4px;flex-wrap:wrap;justify-content:center}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;color:var(--dim)}
+  .showcase{width:100%;max-width:640px;background:var(--card);border:1px solid rgba(240,180,41,.4);border-radius:12px;padding:9px 12px}
+  .showcase .st{font-size:14px;font-weight:800;color:#ffd166;margin-bottom:5px}
+  .showcase .st b{color:#fff}
+  .skins{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}
+  .skincard{width:68px;text-align:center;font-size:9px;color:var(--dim);line-height:1.25}
+  .skincard img{width:52px;height:52px;object-fit:contain;display:block;margin:0 auto 1px}
   .step b{color:var(--fg);display:block;font-size:14px;margin-bottom:2px}
   .topbar{position:fixed;left:0;right:0;top:0;padding:11px 16px;text-align:center;font-size:17px;font-weight:700;
     color:#c8e6cf;background:rgba(63,185,80,.15);border-bottom:1px solid rgba(63,185,80,.45);letter-spacing:.01em}
   .topbar a{color:#7ee2a0;text-decoration:none}
   .topbar a:hover{text-decoration:underline}
   p b{color:var(--fg)}
-  .pkg{margin-top:10px;padding:10px 16px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:13px;color:var(--dim);max-width:640px}
+  .pkg{margin-top:2px;padding:7px 12px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:11px;color:var(--dim);max-width:640px}
   .pkg b{color:#7ee2a0}
-  .promo{margin-top:6px;padding:16px 20px;border-radius:14px;max-width:640px;text-align:left;
+  .promo{margin-top:2px;padding:11px 16px;border-radius:12px;max-width:640px;text-align:left;
     background:linear-gradient(135deg,rgba(240,180,41,.16),rgba(240,180,41,.05));border:1px solid rgba(240,180,41,.55);
     box-shadow:0 8px 30px rgba(240,180,41,.10)}
-  .promo .pt{font-size:17px;font-weight:800;color:#ffd166;margin-bottom:4px}
+  .promo .pt{font-size:15px;font-weight:800;color:#ffd166;margin-bottom:2px}
   .promo .pt b{color:#fff}
-  .promo .pd{font-size:13px;color:#c8d2dd;line-height:1.7}
+  .promo .pd{font-size:12px;color:#c8d2dd;line-height:1.55}
   .promo .pd b{color:#ffd166}
-  .promo .pb{margin-top:10px;padding:10px 18px;border:0;border-radius:10px;background:#f0b429;color:#1a1200;font-size:14px;font-weight:800;cursor:pointer}
+  .promo .pb{margin-top:7px;padding:8px 16px;border:0;border-radius:9px;background:#f0b429;color:#1a1200;font-size:13px;font-weight:800;cursor:pointer}
   .promo .pb:hover{filter:brightness(1.06)}
   .wxcard{position:fixed;right:18px;bottom:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;
     padding:10px;text-align:center;font-size:11px;color:var(--dim);line-height:1.5}
@@ -897,7 +922,11 @@ const landingHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-
 <div class="wrap">
   <div class="logo">🦌</div>
   <h1>饥荒寻宝盛宴活动助手</h1>
-  <p>每天新题自动跟进 · <b>前 4 题免费</b> · 一次付费 <b>5.9 元</b> 永久解锁（含后续每天新题）</p>
+  <p>每天新题自动跟进 · <b>前 4 题免费</b> · 一次付费 <b>5.9 元</b> 永久解锁（含后续每天新题）<br><b style="color:#ffd166">🎁 寻宝盛宴的好处 · 31 个皮肤极速领！</b></p>
+  <div class="showcase">
+    <div class="st">🎁 寻宝盛宴奖励展示 · <b>31 个皮肤极速领</b></div>
+    <div class="skins">__SKINS__</div>
+  </div>
   <div class="safe">🔒 <b>放心登录</b>：点下面按钮后会打开 <b>Klei 官方登录页</b>（accounts.klei.com），走 <b>Steam 官方授权</b>。<br>本软件看不到、也不会保存你的账号和密码。</div>
   <div class="promo">
     <div class="pt">💰 推广赚佣金 · 每成功消费 1 单自动获取 <b>1.5 元</b></div>
